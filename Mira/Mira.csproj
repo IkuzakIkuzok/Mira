@@ -1,0 +1,21 @@
+﻿<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net10.0-windows</TargetFramework>
+    <Nullable>enable</Nullable>
+    <UseWindowsForms>true</UseWindowsForms>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <PublishAot>true</PublishAot>
+    <!-- Allow the tested WinForms Native AOT publishing path; retain trim/AOT warnings. -->
+    <_SuppressWinFormsTrimError Condition="'$(PublishAot)' == 'true'">true</_SuppressWinFormsTrimError>
+    <ApplicationIcon>Assets\Mira.ico</ApplicationIcon>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\Mira.Core\Mira.Core.csproj" />
+    <InternalsVisibleTo Include="Mira.UiTests" />
+    <EmbeddedResource Include="Assets\Mira.ico" LogicalName="Mira.Assets.Mira.ico" />
+  </ItemGroup>
+
+</Project>

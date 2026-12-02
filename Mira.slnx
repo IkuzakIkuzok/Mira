@@ -1,0 +1,11 @@
+<Solution>
+  <Folder Name="/Solution Items/">
+    <File Path=".gitignore" />
+    <File Path="docs/DEVELOPMENT.md" />
+    <File Path="README.md" />
+  </Folder>
+  <Project Path="Mira.Core/Mira.Core.csproj" />
+  <Project Path="Mira.Tests/Mira.Tests.csproj" />
+  <Project Path="Mira.UiTests/Mira.UiTests.csproj" />
+  <Project Path="Mira/Mira.csproj" />
+</Solution>
