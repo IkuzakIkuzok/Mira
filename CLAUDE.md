@@ -45,14 +45,16 @@ Reply to the human in the language they use. Write everything committed to the r
   For each test, ask "would this test actually fail if the behavior broke?" Tests that merely mirror the implementation, or have weak assertions, are non-conforming (category 2).
 - Does the change stray into Non-goals (unrequested refactoring, "while I'm here" edits)?
 - Cleanliness: naming, separation of responsibilities, no needless abstraction or duplication. Does it match the style of the existing code?
-- Are the decisions and questions Codex wrote in `codex-notes.md` sound?
+- Are the decisions, held-off items, and concerns in Codex's final report sound?
 
 ## 4. Invoking Codex
 
 ```sh
-codex exec --full-auto "Read AGENTS.md and .agents/tasks/<Task ID>/spec.md, then implement the spec and its tests."
+codex exec --sandbox workspace-write -o <scratchpad>/codex-report.md "Read AGENTS.md and .agents/tasks/<Task ID>/spec.md, then implement the spec and its tests."
 ```
 
+- Never use options that approve actions on the human's behalf or bypass the sandbox. If the command above stops working after a Codex CLI update, check `codex exec --help` and report to the human instead of guessing.
+- `-o` (`--output-last-message`) writes Codex's final report to a file outside the repository (`<scratchpad>` is Claude's session scratch directory). Codex does not write to `.agents/`. After each run, read that file and **append** its sections to the task files: "Decisions" → `decisions.md` (prefixed `[Codex]`), everything else → `codex-notes.md`. Never point `-o` at a task file, since each run would overwrite it.
 - Do not pass model or reasoning-effort options (`-m`, `-c model_reasoning_effort=...`, `--model`, `--effort`, etc.). The Codex config decides them. Rough output is acceptable because Claude reviews it.
 - When sending work back, also pass the path to `review.md`.
 - Codex cannot see this conversation. Put everything it needs in spec.md / review.md.
@@ -93,8 +95,10 @@ Stored in `.agents/tasks/<Task ID>/`.
 
 - `spec.md` — the spec (as Approved by the human)
 - `review.md` — Claude's review findings (appended on each send-back)
-- `decisions.md` — decisions made within the granted freedom (both Claude and Codex append one line each)
-- `codex-notes.md` — reports and questions from Codex
+- `decisions.md` — decisions made within the granted freedom (one line each; Claude records Codex's decisions from its final report)
+- `codex-notes.md` — Codex's final reports, copied by Claude after each run
+
+All files here are written by Claude only.
 
 `review.md` and `codex-notes.md` are working logs and are excluded by `.gitignore`.
 
