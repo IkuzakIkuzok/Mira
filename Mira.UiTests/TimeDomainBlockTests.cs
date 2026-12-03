@@ -495,7 +495,7 @@ public sealed class TimeDomainBlockTests
     {
         internal Action? BeforeRead { get; set; }
         public override Memory<double> Memory => CreateMemory(samples.Length);
-        public override Span<double> GetSpan() { BeforeRead?.Invoke(); return samples; }
+        public override Span<double> GetSpan() { this.BeforeRead?.Invoke(); return samples; }
         public override MemoryHandle Pin(int elementIndex = 0) => throw new NotSupportedException();
         public override void Unpin() { }
         protected override void Dispose(bool disposing) { }
