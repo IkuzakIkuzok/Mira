@@ -11,16 +11,16 @@ internal sealed class OrderPalette
     [
         (0, 0.86), (30, 0.90), (55, 0.80), (125, 0.66), (225, 0.85), (280, 0.78)
     ];
-    private readonly Color[] Colors;
-    private readonly ColorBlend LegendBlend;
+    private readonly Color[] _colors;
+    private readonly ColorBlend _legendBlend;
 
     /// <summary>The original acquisition-order gradient, generated without changing its rounding.</summary>
     internal static OrderPalette Default { get; } = new(CreateColors());
 
     private OrderPalette(Color[] colors)
     {
-        this.Colors = colors;
-        this.LegendBlend = new()
+        this._colors = colors;
+        this._legendBlend = new()
         {
             Colors = colors,
             Positions = [.. Enumerable.Range(0, colors.Length).Select(i => i / (float)(colors.Length - 1))]
@@ -70,15 +70,15 @@ internal sealed class OrderPalette
     public Color GetColor(double order)
     {
         if (double.IsNaN(order)) order = 0;
-        var index = (int)Math.Round(Math.Clamp(order, 0, 1) * (this.Colors.Length - 1));
-        return this.Colors[index];
+        var index = (int)Math.Round(Math.Clamp(order, 0, 1) * (this._colors.Length - 1));
+        return this._colors[index];
     }
 
     /// <summary>Creates a horizontal legend brush matching the acquisition-order colors.</summary>
     /// <param name="bounds">Nonempty rectangle occupied by the legend.</param>
     /// <returns>A new brush that the caller must dispose.</returns>
     public LinearGradientBrush CreateLegendBrush(RectangleF bounds) =>
-        new(bounds, this.Colors[0], this.Colors[^1], LinearGradientMode.Horizontal) { InterpolationColors = this.LegendBlend };
+        new(bounds, this._colors[0], this._colors[^1], LinearGradientMode.Horizontal) { InterpolationColors = this._legendBlend };
 
     private static Color[] CreateColors()
     {
