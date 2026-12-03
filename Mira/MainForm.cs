@@ -31,6 +31,14 @@ public sealed class MainForm : Form
     private readonly CheckBox _trajectory = new() { Text = "I/Q trajectory", AutoSize = true };
     private readonly CheckBox _excludeClipped = new() { Text = "Exclude possibly clipped", AutoSize = true };
     private readonly CheckBox _covarianceEllipse = new() { Text = "Covariance ellipse", AutoSize = true, AccessibleName = "Covariance ellipse" };
+    private readonly Button _iqRangeButton = new() { Text = "Range: Auto ▾", AutoSize = true, AccessibleName = "I/Q range", AccessibleRole = AccessibleRole.ButtonDropDown };
+    private readonly CheckBox _iqFixedRange = new() { Text = "Fixed range", AutoSize = true, AccessibleName = "Fixed I/Q range" };
+    private readonly LogarithmicNumericUpDown _iqRange = new() { Minimum = 0.01m, Maximum = 999.99m, DecimalPlaces = 2, Value = 1m, Width = 82, AccessibleName = "I/Q half-range" };
+    private readonly ComboBox _iqRangeUnit = new() { DropDownStyle = ComboBoxStyle.DropDownList, Width = 55, AccessibleName = "I/Q half-range unit" };
+    private readonly ToolStripDropDown _iqRangeMenu = new();
+    private static readonly double[] IqRangeFactors = [1, 1e-3, 1e-6, 1e-9];
+    private bool _updatingIqRange;
+    private bool _iqRangeButtonClosing;
     private readonly IqStatisticsView _iqStatistics = new();
     private readonly CheckBox _rmsVisible = new() { Text = "Single-shot RMS", Checked = true, AutoSize = true };
     private readonly CheckBox _meanVisible = new() { Text = "Coherent amplitude", Checked = true, AutoSize = true };
@@ -96,6 +104,7 @@ public sealed class MainForm : Form
         this.AllowDrop = true;
         this.KeyPreview = true;
         BuildLayout();
+        BuildIqRangeMenu();
         this._window.Items.AddRange([.. Enum.GetValues<WindowFunction>().Cast<object>()]);
         this._window.SelectedItem = WindowFunction.Hann;
         // Items are the enum values themselves; only their display text is mapped.
@@ -228,9 +237,13 @@ public sealed class MainForm : Form
         charts.Controls.Add(this._phase, 0, 1);
         charts.Controls.Add(this._iq, 1, 1);
         this._iq.SidePanel = this._iqStatistics;
-        this._iq.HeaderControl = this._covarianceEllipse;
+        var iqHeader = new FlowLayoutPanel { AutoSize = true, AutoSizeMode = AutoSizeMode.GrowAndShrink, WrapContents = false, Margin = Padding.Empty };
+        this._iqRangeButton.Margin = new Padding(0, 0, 4, 0);
+        this._covarianceEllipse.Margin = new Padding(0, 5, 0, 0);
+        iqHeader.Controls.AddRange([this._iqRangeButton, this._covarianceEllipse]);
+        this._iq.HeaderControl = iqHeader;
         this._iq.Controls.Add(this._iqStatistics);
-        this._iq.Controls.Add(this._covarianceEllipse);
+        this._iq.Controls.Add(iqHeader);
         root.Controls.Add(charts, 0, 4);
         root.Controls.Add(this._summary, 0, 5);
         root.Controls.Add(this._point, 0, 6);
@@ -242,6 +255,92 @@ public sealed class MainForm : Form
     }
 
     private static Label Caption(string text) => new() { Text = text, AutoSize = true, Margin = new Padding(6, 7, 2, 0) };
+
+    /// <summary>Builds the persistent controls hosted by the range dropdown.</summary>
+    private void BuildIqRangeMenu()
+    {
+        this._iqRangeUnit.Items.AddRange(["V", "mV", "µV", "nV"]);
+        this._iqRangeUnit.SelectedIndex = 0;
+        var row = Flow(this._iqFixedRange, Caption("±"), this._iqRange, this._iqRangeUnit);
+        row.Dock = DockStyle.None;
+        row.AutoSizeMode = AutoSizeMode.GrowAndShrink;
+        row.Font = this.Font;
+        this._iqRangeMenu.Items.Add(new ToolStripControlHost(row) { Margin = Padding.Empty, Padding = Padding.Empty });
+        this._iqRangeMenu.Closing += (_, e) =>
+        {
+            // Native combo lists are separate windows; selecting a unit must not dismiss the editor.
+            if (e.CloseReason == ToolStripDropDownCloseReason.ItemClicked ||
+                e.CloseReason == ToolStripDropDownCloseReason.AppClicked && this._iqRangeUnit.DroppedDown)
+                e.Cancel = true;
+            if (!e.Cancel && e.CloseReason == ToolStripDropDownCloseReason.AppClicked &&
+                this._iqRangeButton.ClientRectangle.Contains(this._iqRangeButton.PointToClient(Cursor.Position)))
+                this._iqRangeButtonClosing = true;
+        };
+        this._iqRangeButton.Click += (_, _) =>
+        {
+            if (this._iqRangeButtonClosing) { this._iqRangeButtonClosing = false; return; }
+            if (this._iqRangeMenu.Visible) this._iqRangeMenu.Close();
+            else ShowIqRangeMenu();
+        };
+        this._iqRangeButton.KeyDown += (_, e) =>
+        {
+            if (e.KeyCode == Keys.Down) { e.SuppressKeyPress = true; ShowIqRangeMenu(); }
+        };
+        this._iqRange.ValueChanged += (_, _) => EditIqRange();
+        this._iqRangeUnit.SelectedIndexChanged += (_, _) => EditIqRange();
+        this._iqFixedRange.CheckedChanged += (_, _) =>
+        {
+            if (this._updatingIqRange) return;
+            UpdateIqRangeButton();
+            RenderSelection();
+        };
+        this._tips.SetToolTip(this._iqRangeButton, "Fix both complex-plane axes to ±R so different frequencies can be compared on the same scale. While not fixed, the dropdown shows the automatic range. Editing the value fixes the range.");
+    }
+
+    /// <summary>Opens the editor aligned with the right edge of its button.</summary>
+    private void ShowIqRangeMenu()
+    {
+        this._iqRangeMenu.Show(this._iqRangeButton, new Point(this._iqRangeButton.Width, this._iqRangeButton.Height), ToolStripDropDownDirection.BelowLeft);
+        this._iqRange.Focus();
+    }
+
+    /// <summary>Applies edits immediately while suppressing recursive checkbox notifications.</summary>
+    private void EditIqRange()
+    {
+        if (this._updatingIqRange) return;
+        this._updatingIqRange = true;
+        try { this._iqFixedRange.Checked = true; }
+        finally { this._updatingIqRange = false; }
+        UpdateIqRangeButton();
+        RenderSelection();
+    }
+
+    /// <summary>Shows the current range mode even while the dropdown is closed.</summary>
+    private void UpdateIqRangeButton()
+    {
+        this._iqRangeButton.Text = this._iqFixedRange.Checked
+            ? $"Range: ±{this._iqRange.Value.ToString("0.00", CultureInfo.InvariantCulture)} {this._iqRangeUnit.SelectedItem} ▾"
+            : "Range: Auto ▾";
+        this._iq.PerformLayout();
+    }
+
+    /// <summary>Reflects automatic base-unit bounds without treating display updates as edits.</summary>
+    private void UpdateAutomaticIqRange()
+    {
+        if (this._iqFixedRange.Checked || this._iq.AutomaticExtent is not { } extent) return;
+        this._updatingIqRange = true;
+        try
+        {
+            var index = Array.FindIndex(IqRangeFactors, factor => factor <= extent);
+            if (index < 0) index = IqRangeFactors.Length - 1;
+            this._iqRangeUnit.SelectedIndex = index;
+            var value = Math.Clamp(Math.Ceiling(extent / IqRangeFactors[index] * 100) / 100,
+                (double)this._iqRange.Minimum, (double)this._iqRange.Maximum);
+            this._iqRange.Value = (decimal)value;
+        }
+        finally { this._updatingIqRange = false; }
+        UpdateIqRangeButton();
+    }
     private static FlowLayoutPanel Flow(params Control[] controls)
     {
         var flow = new FlowLayoutPanel { AutoSize = true, Dock = DockStyle.Fill, WrapContents = false, Margin = Padding.Empty };
@@ -603,10 +702,15 @@ public sealed class MainForm : Form
         this._iq.CovarianceEllipse = plotData.CovarianceEllipse;
         this._iqStatistics.SetData(plotData.Covariance);
         this._iq.EmptyText = "No included blocks.";
+        this._iq.FixedExtent = this._iqFixedRange.Checked ? (double)this._iqRange.Value * IqRangeFactors[this._iqRangeUnit.SelectedIndex] : null;
+        var outside = this._iq.FixedExtent is { } range
+            ? selection.Points.Count(point => Math.Abs(point.Coefficient.Real) > range || Math.Abs(point.Coefficient.Imaginary) > range) : 0;
+        this._iq.Annotation = outside == 0 ? null : outside == 1 ? "1 point outside range" : $"{outside:N0} points outside range";
         this._iq.SetData([new PlotSeries("Order: first → last   Arrow: overall mean", this._settings.SingleShotRms, plotData.IqPoints, this._trajectory.Checked, true, true)
         {
             CanConnect = selection.TotalBlocks > selection.Points.Count ? SelectionPlotData.CanConnect : null
         }]);
+        UpdateAutomaticIqRange();
         if (!selection.IsDefined)
         {
             this._summary.Text = $"{FrequencyText(selection.Frequency)}  [bin {selection.Bin}]     RMS = —     Coherent = —     Residual = —     Mean phase = —\nNo acquisitions used; {selection.TotalBlocks:N0} empty blocks.";
@@ -763,6 +867,7 @@ public sealed class MainForm : Form
             this._selectionTimer.Dispose();
             this._tips.Dispose();
             this._exportMenu.Dispose();
+            this._iqRangeMenu.Dispose();
         }
         base.Dispose(disposing);
         if (disposing) this._applicationIcon.Dispose();

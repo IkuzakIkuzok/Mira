@@ -45,6 +45,11 @@ For building from source, see the [developer guide](docs/DEVELOPMENT.md).
    **Reset axes** to restore the view. The I/Q axes retain equal scales and
    matching major and minor grid intervals. Faint minor grid lines help read
    values between the labeled major grid lines.
+   The complex plane's **Range** button opens **Fixed range**, which fixes both
+   I/Q axes to ±R for comparing frequencies on the same scale; while unchecked,
+   the input shows the automatic range, and editing its value or unit turns it on.
+   **Reset axes** then returns to ±R, and a note inside the plot reports points
+   outside the range.
 
 During loading or analysis, **Cancel** or **Escape** requests cancellation.
 A failed or canceled operation preserves the previous result.

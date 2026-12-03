@@ -33,6 +33,9 @@ public sealed class MainFormTests
     });
 
     [Fact]
+    public Task FixedIqRange() => WithSampleAsync(FixedIqRangeTests.RunAsync);
+
+    [Fact]
     public Task StaleSelectionCompletionsAreRejected() => WithSampleAsync(SelectionOrderingTests.RunAsync);
 
     [Fact]

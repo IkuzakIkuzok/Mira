@@ -77,6 +77,28 @@ internal sealed class PlotView : Control
     private bool _logY;
     private double _logFloor;
     private bool _hasDrawablePoints;
+    private double? _fixedExtent;
+    private double? _automaticExtent;
+
+    /// <summary>Gets or sets a positive finite equal-scale home half-range, applied on the next SetData call.</summary>
+    [DesignerSerializationVisibility(DesignerSerializationVisibility.Hidden)]
+    internal double? FixedExtent
+    {
+        get => this._fixedExtent;
+        set
+        {
+            if (value is { } extent && (!double.IsFinite(extent) || extent <= 0))
+                throw new ArgumentOutOfRangeException(nameof(value));
+            this._fixedExtent = value;
+        }
+    }
+
+    /// <summary>Gets the last automatic equal-scale half-range in base units, including while fixed.</summary>
+    internal double? AutomaticExtent => this.EqualScale ? this._automaticExtent : null;
+
+    /// <summary>Gets or sets a note drawn over the plot; the caller invalidates after changes.</summary>
+    [DesignerSerializationVisibility(DesignerSerializationVisibility.Hidden)]
+    internal string? Annotation { get; set; }
 
     /// <summary>Gets or sets the title drawn above the plotting area.</summary>
     [DesignerSerializationVisibility(DesignerSerializationVisibility.Hidden)]
@@ -226,11 +248,14 @@ internal sealed class PlotView : Control
             // Include the cached outline in home bounds regardless of visibility so toggling never changes the view.
             foreach (var point in this.CovarianceEllipse)
                 extent = Math.Max(extent, 1.15 * Math.Max(Math.Abs(point.X), Math.Abs(point.Y)));
+            this._automaticExtent = extent;
+            extent = this.FixedExtent ?? extent;
             xMin = yMin = -extent;
             xMax = yMax = extent;
         }
         else
         {
+            this._automaticExtent = null;
             var nonnegativeX = xMin >= 0;
             var dx = xMax > xMin ? (xMax - xMin) * 0.02 : Math.Max(0.5, Math.Abs(xMin) * 0.1);
             xMin -= dx;
@@ -329,6 +354,22 @@ internal sealed class PlotView : Control
         DrawAxes(g, area);
         DrawEmptyState(g, area);
         DrawPlotContent(g, area);
+        DrawAnnotation(g, area);
+    }
+
+    /// <summary>Draws a readable note over data without painting outside the plot area.</summary>
+    private void DrawAnnotation(Graphics g, RectangleF area)
+    {
+        if (string.IsNullOrEmpty(this.Annotation)) return;
+        var state = g.Save();
+        g.SetClip(area);
+        var size = g.MeasureString(this.Annotation, this.Font);
+        var box = new RectangleF(area.Left + 4, area.Top + 4, size.Width + 8, size.Height + 4);
+        using var background = new SolidBrush(Color.FromArgb(255, 249, 230));
+        using var text = new SolidBrush(this.ForeColor);
+        g.FillRectangle(background, box);
+        g.DrawString(this.Annotation, this.Font, text, box.Left + 4, box.Top + 2);
+        g.Restore(state);
     }
 
     /// <summary>Draws the plot title outside the data clipping area.</summary>
