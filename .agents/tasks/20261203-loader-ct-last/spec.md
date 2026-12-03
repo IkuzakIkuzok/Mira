@@ -1,6 +1,6 @@
 # CancellationToken as the last parameter of WaveformLoader.Load
 
-- Status: Draft  <!-- Draft → Approved (Claude updates this once the human gives the go-ahead) -->
+- Status: Approved
 - Task ID: 20261203-loader-ct-last
 - Branch: agents/loader-ct-last (based on agents/fix-ide-messages)
 
@@ -16,8 +16,8 @@ token to the end, make the rule explicit, and keep it enforced.
 
 - R1: `WaveformLoader.Load`'s `CancellationToken` is its last parameter; behavior is unchanged.
 - R2: All callers compile and behave as before.
-- R3: The convention "a `CancellationToken` parameter is always last" is documented and enforced so that a violation
-  fails Validation.
+- R3: The convention "a `CancellationToken` parameter is always last" is enforced so that a violation fails Validation,
+  and its rationale is recorded next to the setting.
 
 ## 3. Design
 
@@ -51,10 +51,12 @@ cancellation behavior. XML documentation keeps its content; the `<param>` order 
   `WaveformLoader.Load(path, progress, SpectrumAnalyzer.ValidateInput, operation.Token)`.
 - Tests: calls already use named arguments for `cancellationToken` / `checkShape`; change only what does not compile.
 - `.editorconfig`: `dotnet_diagnostic.CA1068.severity = warning`, so the existing `-warnaserror` build and
-  `dotnet format --verify-no-changes --severity info` fail on violations.
-- `docs/DEVELOPMENT.md`: a short "API conventions" subsection under "Cross-component design rules":
-  "Public and internal methods that accept a `CancellationToken` take it as the last parameter, after optional
-  parameters such as progress sinks and callbacks (CA1068, enforced as a warning)."
+  `dotnet format --verify-no-changes --severity info` fail on violations, preceded by this comment:
+  ```ini
+  # Keep CancellationToken last in every signature: codebase-wide consistency
+  # takes precedence over per-API call convenience.
+  ```
+- No `docs/DEVELOPMENT.md` change: the analyzer message states the rule and the comment records the rationale.
 
 ## 4. Constraints
 
