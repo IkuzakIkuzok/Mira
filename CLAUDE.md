@@ -50,8 +50,10 @@ Reply to the human in the language they use. Write everything committed to the r
 ## 4. Invoking Codex
 
 ```sh
-codex exec --sandbox workspace-write -o <scratchpad>/codex-report.md "Read AGENTS.md and .agents/tasks/<Task ID>/spec.md, then implement the spec and its tests."
+codex exec --sandbox workspace-write -o <scratchpad>/codex-report.md "Read AGENTS.md and .agents/tasks/<Task ID>/spec.md, then implement the spec and its tests." < /dev/null
 ```
+
+- Always close stdin (`< /dev/null`). `codex exec` otherwise waits for additional input from stdin and can hang indefinitely without ever contacting the model.
 
 - Never use options that approve actions on the human's behalf or bypass the sandbox. If the command above stops working after a Codex CLI update, check `codex exec --help` and report to the human instead of guessing.
 - `-o` (`--output-last-message`) writes Codex's final report to a file outside the repository (`<scratchpad>` is Claude's session scratch directory). Codex does not write to `.agents/`. After each run, read that file and **append** its sections to the task files: "Decisions" → `decisions.md` (prefixed `[Codex]`), everything else → `codex-notes.md`. Never point `-o` at a task file, since each run would overwrite it.
