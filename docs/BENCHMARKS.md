@@ -11,6 +11,82 @@ older ones, and include:
 - the conditions needed to reproduce the result: data size, iterations and
   warm-up, and what the timings include or exclude
 
+## 2026-12-02 — commit `02f6cc9` (first-commit baseline)
+
+Measured at `git describe --always --dirty` = `02f6cc9`, a clean working tree.
+
+**Environment.** The machine was an Intel Core i7-8700 (6 cores, 12 threads)
+running Windows 11 Pro 10.0.26300. The code was built in Release with .NET SDK
+11.0.100 for the projects' `net10.0` targets. Each benchmark ran three times as
+separate `dotnet test` invocations with the commands in the developer guide.
+Iterations and warm-up are as coded in each benchmark:
+
+| Benchmark | Warm-up calls | Measured calls | Allocation counter |
+|---|---:|---:|---|
+| Clipping exclusion | 3 | 8 (FFT), 20 (aggregation), 100 (selection) | all managed threads |
+| Selection rendering | 5 | 30 (selection + UI), 8 (paint) | calling thread |
+| Long-term means | 3 | 15 | calling thread |
+
+In the tables, each time is the median of the three runs' medians, with the
+range across runs in brackets. Allocation is per call and was stable across
+runs unless a range is shown. Run-to-run spread reached about 15% for the FFT
+and up to 2× for sub-millisecond UI operations, so compare against a range,
+not a single value.
+
+### Clipping exclusion
+
+The supplied sample was used: 1,000 acquisitions × 2,499 samples, none flagged.
+
+| Operation | Median time [range] | Allocation per call |
+|---|---:|---:|
+| Full FFT and aggregation | 76.07 ms [67.17–76.67] | 20.61–20.65 MB |
+| Exclusion ON, cached FFT aggregation | 31.36 ms [30.94–38.83] | 40,328 B |
+| Exclusion OFF, cached FFT aggregation | 32.31 ms [32.25–41.51] | 40,328 B |
+| Frequency selection OFF, block size 1 | 0.238 ms [0.234–0.328] | 136,176 B |
+| Frequency selection ON, block size 1 | 0.230 ms [0.226–0.425] | 136,176 B |
+| Frequency selection ON, block size 100 | 0.068 ms [0.068–0.114] | 1,536 B |
+
+### Selection rendering
+
+The data was synthetic selections with missing times and weak points. Rows use
+the acquisition-index phase axis; painting is the case without the I/Q
+trajectory.
+
+| Blocks | New selection + UI | Same selection + UI | Paint both plots |
+|---|---:|---:|---:|
+| 1,000 | 0.336 ms [0.324–0.463], 89,144 B | 0.108 ms [0.106–0.113], 2,128 B | 8.17 ms [8.16–9.25], 20,672 B |
+| 10,000 | 0.763 ms [0.728–0.775], ~329.5 kB | 0.137 ms [0.136–0.148], ~2.3 kB | 20.51 ms [18.98–22.21], ~20 kB |
+| 100,000 | 2.833 ms [2.822–3.600], 329,168 B | 0.062 ms [0.059–0.137], 2,128 B | 18.72 ms [18.67–19.26], 19,824 B |
+
+The other cases were recorded in the first run only:
+
+- **Trajectory shown:** painting took 13.3 ms (1,000 blocks), 36.9 ms (10,000),
+  and 60.8 ms (100,000).
+- **Elapsed-time axis:** results were within the same ranges as the
+  acquisition-index axis, except painting with the trajectory, which matched
+  the trajectory figures above.
+
+### Long-term means
+
+The sources were the supplied sample, and a synthetic source of 100,000
+acquisitions × 2 samples with 5,000 flagged acquisitions, irregular times, and
+a voltage spike. The overview displays 1,000 and 3,156 points respectively.
+
+| Operation | Sample: 1,000 × 2,499 | Synthetic: 100,000 × 2 |
+|---|---:|---:|
+| Initial raw means | 18.12 ms [18.11–18.77], 8,048 B | 1.27 ms [1.23–1.62], ~800 kB |
+| Cached mean access | <0.001 ms, 0 B | <0.001 ms, 0 B |
+| Population + display preparation, exclusion OFF | 0.220 ms [0.216–0.223], 164,402 B | 5.16 ms [4.96–10.51], ~3.64 MB |
+| Population + display preparation, exclusion ON | 0.228 ms [0.225–0.259], 164,400 B | 5.64 ms [3.56–5.92], ~3.46 MB |
+| Apply prepared data to UI | 0.102 ms [0.058–0.196], 1,848 B | 0.116 ms [0.067–0.141], 2,256–2,496 B |
+| Switch Absolute / Relative | 0.801 ms [0.515–1.375], 2,510 B | 0.846 ms [0.533–1.436], 2,918–3,158 B |
+| Paint chart | 11.03 ms [10.93–12.38], 12,240 B | 17.96 ms [17.92–18.95], ~11.4 kB |
+
+Compared with the undated records below, the synthetic population times differ
+by up to 2× in both directions between runs, so they are not evidence of a
+change. Painting the long-term chart and the selection plots is the most stable
+measurement.
+
 The entries below predate version control and have no commit hash. Treat them
 as approximate references for the code of their date.
 
