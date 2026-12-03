@@ -53,6 +53,7 @@ Reply to the human in the language they use. Write everything committed to the r
 codex exec --full-auto "Read AGENTS.md and .agents/tasks/<Task ID>/spec.md, then implement the spec and its tests."
 ```
 
+- Do not pass model or reasoning-effort options (`-m`, `-c model_reasoning_effort=...`, `--model`, `--effort`, etc.). The Codex config decides them. Rough output is acceptable because Claude reviews it.
 - When sending work back, also pass the path to `review.md`.
 - Codex cannot see this conversation. Put everything it needs in spec.md / review.md.
 - Codex's own rules are in `AGENTS.md`.
