@@ -80,9 +80,9 @@
 ## 8. Validation
 
 ```sh
-dotnet build -warnaserror
-dotnet test
-# optional: dotnet format --verify-no-changes
+dotnet format Mira.slnx --verify-no-changes --severity info
+dotnet build Mira.slnx -c Release -warnaserror
+dotnet test Mira.slnx -c Release
 ```
 
 ## 9. Open questions

@@ -154,6 +154,14 @@ dotnet test Mira.UiTests -c Release --filter FullyQualifiedName~FrequencyWheelSt
 
 Each test's display name describes what it checks.
 
+Code style is defined in [.editorconfig](../.editorconfig). Format changes and
+check that the solution has no remaining style or analyzer messages with:
+
+```powershell
+dotnet format Mira.slnx
+dotnet format Mira.slnx --verify-no-changes --severity info
+```
+
 Ordinary Run All and `dotnet test` runs exclude the benchmarks (see below).
 
 Each project copies `samples/sample_data.bin` to its output directory, and tests
