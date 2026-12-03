@@ -445,7 +445,7 @@ public sealed class MainForm : Form
             if (path is not null)
             {
                 this._status.Text = "Reading measurement file…";
-                data = await Task.Run(() => WaveformLoader.Load(path, progress, operation.Token, SpectrumAnalyzer.ValidateInput), operation.Token);
+                data = await Task.Run(() => WaveformLoader.Load(path, progress, SpectrumAnalyzer.ValidateInput, operation.Token), operation.Token);
             }
             if (data is null) return;
             this._status.Text = "Computing complex FFTs for all acquisitions…";

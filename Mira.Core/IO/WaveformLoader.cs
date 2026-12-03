@@ -19,16 +19,16 @@ public static class WaveformLoader
     /// <summary>Reads a measurement without changing the source file.</summary>
     /// <param name="path">Path to a binary measurement with a common preamble.</param>
     /// <param name="progress">Optional approximate percentage sink, called synchronously on the loading thread.</param>
-    /// <param name="cancellationToken">Token checked before reading each acquisition.</param>
     /// <param name="checkShape">Optional caller requirement applied after the header is validated and before any
     /// record is read, for example <c>SpectrumAnalyzer.ValidateInput</c>.</param>
+    /// <param name="cancellationToken">Token checked before reading each acquisition.</param>
     /// <returns>Calibrated waveforms and an absolute source path.</returns>
     /// <exception cref="InvalidDataException">The measurement is empty, malformed, cannot form a valid
     /// <see cref="WaveformSet"/>, cannot be calibrated, or is rejected by <paramref name="checkShape"/>.</exception>
     /// <exception cref="OperationCanceledException">Cancellation is requested while reading acquisitions.</exception>
     /// <exception cref="IOException">The source file cannot be opened or read.</exception>
-    public static WaveformSet Load(string path, IProgress<int>? progress = null, CancellationToken cancellationToken = default,
-        WaveformShapeCheck? checkShape = null)
+    public static WaveformSet Load(string path, IProgress<int>? progress = null, WaveformShapeCheck? checkShape = null,
+        CancellationToken cancellationToken = default)
     {
         using var stream = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.Read);
         using var reader = new WaveformsReader(stream);

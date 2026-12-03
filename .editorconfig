@@ -79,6 +79,10 @@ dotnet_style_readonly_field = true
 # Parameter preferences
 dotnet_code_quality_unused_parameters = all
 
+# Keep CancellationToken last in every signature: codebase-wide consistency
+# takes precedence over per-API call convenience.
+dotnet_diagnostic.CA1068.severity = warning
+
 # Suppression preferences
 dotnet_remove_unnecessary_suppression_exclusions = none
 
