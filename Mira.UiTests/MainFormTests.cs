@@ -1,7 +1,7 @@
 using Mira;
 using Mira.Core.Analysis;
-using System.Reflection;
 using System.Drawing.Imaging;
+using System.Reflection;
 
 namespace Mira.UiTests;
 

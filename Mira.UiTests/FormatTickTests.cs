@@ -1,6 +1,6 @@
-using System.Globalization;
 using Mira.Controls;
 using Mira.Formatting;
+using System.Globalization;
 
 namespace Mira.UiTests;
 
@@ -31,14 +31,14 @@ internal static class FormatTickTests
             {
                 CultureInfo.CurrentCulture = culture;
                 foreach (var value in values)
-                foreach (var logarithmic in new[] { false, true })
-                for (var digits = 3; digits <= 17; digits++)
-                {
-                    var expected = ReferenceLabel(value, logarithmic, digits);
-                    for (var size = 0; size <= 32; size++)
-                        Check(value, logarithmic, digits, size, expected, failures);
-                    if (failures.Count > 0) throw new Exception(string.Join(Environment.NewLine, failures));
-                }
+                    foreach (var logarithmic in new[] { false, true })
+                        for (var digits = 3; digits <= 17; digits++)
+                        {
+                            var expected = ReferenceLabel(value, logarithmic, digits);
+                            for (var size = 0; size <= 32; size++)
+                                Check(value, logarithmic, digits, size, expected, failures);
+                            if (failures.Count > 0) throw new Exception(string.Join(Environment.NewLine, failures));
+                        }
             }
         }
         finally
@@ -93,12 +93,12 @@ internal static class FormatTickTests
         ReadOnlySpan<double> values = [0, 0.001, -0.025, 123.456, -1000, 1e-300, double.MaxValue];
         var checksum = 0;
         for (var repeat = 0; repeat < 20; repeat++)
-        foreach (var value in values)
-        for (var digits = 3; digits <= 17; digits++)
-        {
-            checksum += TickFormat.Format(buffer, value, false, digits).Length;
-            checksum += TickFormat.Format(buffer, value, true, digits).Length;
-        }
+            foreach (var value in values)
+                for (var digits = 3; digits <= 17; digits++)
+                {
+                    checksum += TickFormat.Format(buffer, value, false, digits).Length;
+                    checksum += TickFormat.Format(buffer, value, true, digits).Length;
+                }
         return checksum;
     }
 }

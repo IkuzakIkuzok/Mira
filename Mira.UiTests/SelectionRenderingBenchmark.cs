@@ -1,9 +1,9 @@
-using System.Diagnostics;
-using System.Numerics;
-using System.Reflection;
 using Mira.Controls;
 using Mira.Core.Analysis;
 using Mira.Core.IO;
+using System.Diagnostics;
+using System.Numerics;
+using System.Reflection;
 
 namespace Mira.UiTests;
 
@@ -27,7 +27,7 @@ internal static class SelectionRenderingBenchmark
                 var coefficient = Complex.FromPolarCoordinates(1 + 0.1 * Math.Sin(i), i * 0.05);
                 var reliable = i % 17 != 0;
                 return new PhasePoint(i + 1, i + 1, coefficient, reliable ? coefficient.Phase * 180 / Math.PI : null, reliable, null, null)
-                    { ElapsedSeconds = i % 7 == 0 ? null : i * 0.1 };
+                { ElapsedSeconds = i % 7 == 0 ? null : i * 0.1 };
             }).ToArray();
             var selection = original with { Points = points };
             Set(form, "_selectionPlotData", new SelectionPlotData(selection));

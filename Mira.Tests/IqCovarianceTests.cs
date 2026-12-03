@@ -1,6 +1,6 @@
-using System.Numerics;
 using Mira.Core.Analysis;
 using Mira.Core.Data;
+using System.Numerics;
 
 namespace Mira.Tests;
 

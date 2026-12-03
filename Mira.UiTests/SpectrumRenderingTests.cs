@@ -1,8 +1,8 @@
-using System.Reflection;
-using System.Runtime.CompilerServices;
 using Mira.Controls;
 using Mira.Core.Analysis;
 using Mira.Core.Data;
+using System.Reflection;
+using System.Runtime.CompilerServices;
 
 namespace Mira.UiTests;
 
@@ -72,19 +72,19 @@ internal static class SpectrumRenderingTests
             Assert(original[1].Points[bin] == new PlotPoint(result.Frequencies[bin], result.CoherentAmplitudes[bin]), "Coherent points must match every bin, including DC.");
         }
         for (var axes = 0; axes < 4; axes++)
-        for (var visibility = 0; visibility < 4; visibility++)
-        {
-            Field<CheckBox>(form, "_logFrequency").Checked = (axes & 1) != 0;
-            Field<CheckBox>(form, "_logAmplitude").Checked = (axes & 2) != 0;
-            Field<CheckBox>(form, "_rmsVisible").Checked = (visibility & 1) != 0;
-            Field<CheckBox>(form, "_meanVisible").Checked = (visibility & 2) != 0;
-            var displayed = Series(plot);
-            var index = 0;
-            for (var curve = 0; curve < 2; curve++)
-                if ((visibility & (1 << curve)) != 0)
-                    Assert(ReferenceEquals(displayed[index++], original[curve]), "Display changes must retain the cached series and points.");
-            Assert(displayed.Count == index, "Only enabled curves may be displayed.");
-        }
+            for (var visibility = 0; visibility < 4; visibility++)
+            {
+                Field<CheckBox>(form, "_logFrequency").Checked = (axes & 1) != 0;
+                Field<CheckBox>(form, "_logAmplitude").Checked = (axes & 2) != 0;
+                Field<CheckBox>(form, "_rmsVisible").Checked = (visibility & 1) != 0;
+                Field<CheckBox>(form, "_meanVisible").Checked = (visibility & 2) != 0;
+                var displayed = Series(plot);
+                var index = 0;
+                for (var curve = 0; curve < 2; curve++)
+                    if ((visibility & (1 << curve)) != 0)
+                        Assert(ReferenceEquals(displayed[index++], original[curve]), "Display changes must retain the cached series and points.");
+                Assert(displayed.Count == index, "Only enabled curves may be displayed.");
+            }
     }
 
     private static void CheckBounds()

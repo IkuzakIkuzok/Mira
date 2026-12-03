@@ -1,5 +1,5 @@
-using System.Globalization;
 using Mira.Core.Analysis;
+using System.Globalization;
 
 namespace Mira.Controls;
 

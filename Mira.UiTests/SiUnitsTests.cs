@@ -1,7 +1,7 @@
-using System.Globalization;
-using System.Reflection;
 using Mira.Controls;
 using Mira.Formatting;
+using System.Globalization;
+using System.Reflection;
 
 namespace Mira.UiTests;
 
@@ -33,13 +33,13 @@ internal static class SiUnitsTests
             {
                 CultureInfo.CurrentCulture = CultureInfo.GetCultureInfo(name);
                 foreach (var (Value, Unit, Digits, Expected) in cases)
-                for (var size = 0; size <= 64; size++)
-                {
-                    buffer.Fill('!');
-                    var text = SiUnits.Format(buffer.Slice(1, size), Value, Unit, Digits);
-                    Assert(text.SequenceEqual(Expected), $"Expected '{Expected}', got '{text}' with buffer {size}.");
-                    Assert(buffer[0] == '!' && buffer[size + 1] == '!', "SI formatting wrote outside its buffer.");
-                }
+                    for (var size = 0; size <= 64; size++)
+                    {
+                        buffer.Fill('!');
+                        var text = SiUnits.Format(buffer.Slice(1, size), Value, Unit, Digits);
+                        Assert(text.SequenceEqual(Expected), $"Expected '{Expected}', got '{text}' with buffer {size}.");
+                        Assert(buffer[0] == '!' && buffer[size + 1] == '!', "SI formatting wrote outside its buffer.");
+                    }
             }
         }
         finally { CultureInfo.CurrentCulture = culture; }
@@ -125,12 +125,12 @@ internal static class SiUnitsTests
             {
                 Assert(Labels(axis).SequenceEqual(expected), "An axis must retain common decimal places across zero and integer boundaries, after SI scaling.");
                 for (var size = 0; size <= 32; size++)
-                for (var i = 0; i < expected.Length; i++)
-                {
-                    storage.Fill('!');
-                    Assert(axis.FormatTick(storage.Slice(1, size), axis.Ticks[i].Value).SequenceEqual(expected[i]), "Fixed tick labels must not depend on buffer size or regional settings.");
-                    Assert(storage[0] == '!' && storage[size + 1] == '!', "Fixed formatting must stay within its buffer.");
-                }
+                    for (var i = 0; i < expected.Length; i++)
+                    {
+                        storage.Fill('!');
+                        Assert(axis.FormatTick(storage.Slice(1, size), axis.Ticks[i].Value).SequenceEqual(expected[i]), "Fixed tick labels must not depend on buffer size or regional settings.");
+                        Assert(storage[0] == '!' && storage[size + 1] == '!', "Fixed formatting must stay within its buffer.");
+                    }
             }
             Assert(cases[0].Item1.FormatTick(storage, -0.0).SequenceEqual("0.0"), "Fixed precision must preserve an unsigned, padded zero.");
         }
@@ -149,7 +149,7 @@ internal static class SiUnitsTests
         ReadOnlySpan<double> values = [0, 0.001, -0.0000025, 123.456, 999.9999, -1000, 1e-15];
         var checksum = 0;
         for (var repeat = 0; repeat < 100; repeat++)
-        foreach (var value in values) checksum += SiUnits.Format(buffer, value, "V", 6).Length;
+            foreach (var value in values) checksum += SiUnits.Format(buffer, value, "V", 6).Length;
         return checksum;
     }
 

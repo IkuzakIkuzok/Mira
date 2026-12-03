@@ -1,10 +1,10 @@
-﻿using System.ComponentModel;
-using System.Globalization;
-using System.Text.RegularExpressions;
-using Mira.Controls;
+﻿using Mira.Controls;
 using Mira.Core.Analysis;
 using Mira.Core.Data;
 using Mira.Formatting;
+using System.ComponentModel;
+using System.Globalization;
+using System.Text.RegularExpressions;
 
 namespace Mira;
 

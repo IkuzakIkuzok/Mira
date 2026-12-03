@@ -1,8 +1,8 @@
-using System.ComponentModel;
 using Mira.Controls;
 using Mira.Core.Analysis;
 using Mira.Core.Data;
 using Mira.Formatting;
+using System.ComponentModel;
 
 namespace Mira;
 

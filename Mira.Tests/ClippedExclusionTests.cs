@@ -1,9 +1,9 @@
-using System.Diagnostics;
-using System.Numerics;
-using System.Reflection;
 using Mira.Core.Analysis;
 using Mira.Core.Data;
 using Mira.Core.IO;
+using System.Diagnostics;
+using System.Numerics;
+using System.Reflection;
 
 namespace Mira.Tests;
 
@@ -147,7 +147,7 @@ public sealed class ClippedExclusionTests
     {
         var data = new WaveformSet("known coefficients", coefficients.Select((c, n) => new Waveform(Enumerable.Range(0, 16)
             .Select(k => c.Real * Math.Cos(Math.Tau * k / 16) - c.Imaginary * Math.Sin(Math.Tau * k / 16)).ToArray(), new DateTime(2026, 1, 1).AddSeconds(n * n))
-            { ClippingFlags = flags[n] ? (ClippingFlags)(1 + n % 3) : ClippingFlags.None }), 0.001, 0);
+        { ClippingFlags = flags[n] ? (ClippingFlags)(1 + n % 3) : ClippingFlags.None }), 0.001, 0);
         return SpectrumAnalyzer.Analyze(data, new(WindowFunction.Rectangular, Preprocessing.None));
     }
 

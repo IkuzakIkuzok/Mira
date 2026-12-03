@@ -1,5 +1,5 @@
-﻿using System.Drawing.Drawing2D;
-using System.ComponentModel;
+﻿using System.ComponentModel;
+using System.Drawing.Drawing2D;
 
 namespace Mira.Controls;
 
@@ -293,15 +293,15 @@ internal sealed class PlotView : Control
         var yMin = double.PositiveInfinity;
         var yMax = double.NegativeInfinity;
         foreach (var series in this._series)
-        foreach (var point in series.Points)
-        {
-            var x = TransformX(point.X);
-            if (!double.IsFinite(x) || !double.IsFinite(point.Y)) continue;
-            xMin = Math.Min(xMin, x);
-            xMax = Math.Max(xMax, x);
-            yMin = Math.Min(yMin, point.Y);
-            yMax = Math.Max(yMax, point.Y);
-        }
+            foreach (var point in series.Points)
+            {
+                var x = TransformX(point.X);
+                if (!double.IsFinite(x) || !double.IsFinite(point.Y)) continue;
+                xMin = Math.Min(xMin, x);
+                xMax = Math.Max(xMax, x);
+                yMin = Math.Min(yMin, point.Y);
+                yMax = Math.Max(yMax, point.Y);
+            }
 
         this._logFloor = Math.Max(LogFloorMinimum, yMax * LogFloorRatio);
         this._hasDrawablePoints = yMin != double.PositiveInfinity && (!this._logY || yMax >= this._logFloor);
@@ -310,9 +310,9 @@ internal sealed class PlotView : Control
             // The floor depends on the maximum across all visible series, so find the eligible minimum in a second pass.
             yMin = double.PositiveInfinity;
             foreach (var series in this._series)
-            foreach (var point in series.Points)
-                if (double.IsFinite(TransformX(point.X)) && double.IsFinite(point.Y) && point.Y >= this._logFloor)
-                    yMin = Math.Min(yMin, point.Y);
+                foreach (var point in series.Points)
+                    if (double.IsFinite(TransformX(point.X)) && double.IsFinite(point.Y) && point.Y >= this._logFloor)
+                        yMin = Math.Min(yMin, point.Y);
             yMin = Math.Log10(yMin);
             yMax = Math.Log10(yMax);
         }

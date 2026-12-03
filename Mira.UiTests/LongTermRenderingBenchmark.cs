@@ -1,9 +1,9 @@
-using System.Diagnostics;
-using System.Reflection;
 using Mira.Controls;
 using Mira.Core.Analysis;
 using Mira.Core.Data;
 using Mira.Core.IO;
+using System.Diagnostics;
+using System.Reflection;
 
 namespace Mira.UiTests;
 

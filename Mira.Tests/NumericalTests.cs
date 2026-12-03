@@ -34,45 +34,45 @@ public sealed class NumericalTests
     public void WindowNormalizationAtEndpointsAndCenters()
     {
         foreach (var length in new[] { 2, 3, 4, 7, 8, 63, 128, 2499 })
-        foreach (var window in Enum.GetValues<WindowFunction>())
-        {
-            var positions = new[] { 0, 1, (length - 1) / 2, length / 2, length - 1 }.Distinct().ToArray();
-            var data = new WaveformSet("window impulses", positions.Select(position =>
+            foreach (var window in Enum.GetValues<WindowFunction>())
             {
-                var samples = new double[length];
-                samples[position] = 1;
-                return new Waveform(samples, null);
-            }), 0.001, 0);
-            var result = Analyze(data, window, Preprocessing.None);
-            var gain = Mira.Tests.WindowWeightsTests.ExpectedSum(window, length);
-            for (var n = 0; n < positions.Length; n++)
-            {
-                var k = positions[n];
-                var weight = Mira.Tests.WindowWeightsTests.ReferenceWeight(window, k, length);
-                for (var bin = 0; bin < result.Frequencies.Count; bin++)
+                var positions = new[] { 0, 1, (length - 1) / 2, length / 2, length - 1 }.Distinct().ToArray();
+                var data = new WaveformSet("window impulses", positions.Select(position =>
                 {
-                    var scale = bin == 0 || length % 2 == 0 && bin == length / 2 ? 1 : 2;
-                    var expected = Complex.FromPolarCoordinates(scale * weight / gain, -Math.Tau * bin * k / length);
-                    ComplexNear(result.Coefficient(n, bin), expected, 1e-12);
+                    var samples = new double[length];
+                    samples[position] = 1;
+                    return new Waveform(samples, null);
+                }), 0.001, 0);
+                var result = Analyze(data, window, Preprocessing.None);
+                var gain = Mira.Tests.WindowWeightsTests.ExpectedSum(window, length);
+                for (var n = 0; n < positions.Length; n++)
+                {
+                    var k = positions[n];
+                    var weight = Mira.Tests.WindowWeightsTests.ReferenceWeight(window, k, length);
+                    for (var bin = 0; bin < result.Frequencies.Count; bin++)
+                    {
+                        var scale = bin == 0 || length % 2 == 0 && bin == length / 2 ? 1 : 2;
+                        var expected = Complex.FromPolarCoordinates(scale * weight / gain, -Math.Tau * bin * k / length);
+                        ComplexNear(result.Coefficient(n, bin), expected, 1e-12);
+                    }
                 }
             }
-        }
     }
 
     [Fact(DisplayName = "Fixed sine: calibrated amplitude, cosine-reference phase and nonzero time origin")]
     public void SineAmplitudePhaseAndTimeOrigin()
     {
         foreach (var length in new[] { 128, 2499 })
-        foreach (var window in Enum.GetValues<WindowFunction>())
-        {
-            var f = 7 / (length * 0.001);
-            var data = Signal(length, 8, (_, t) => 0.023 * Math.Sin(Math.Tau * f * t + 0.43) + 0.7, origin: -0.0273);
-            var result = Analyze(data, window);
-            Near(result.Frequencies[7], f);
-            Near(result.RmsAmplitudes[7], 0.023);
-            ComplexNear(result.Means[7], Complex.FromPolarCoordinates(0.023, 0.43 - Math.PI / 2));
-            Near(result.Select(7, cancellationToken: TestContext.Current.CancellationToken).Residual!.Value, 1);
-        }
+            foreach (var window in Enum.GetValues<WindowFunction>())
+            {
+                var f = 7 / (length * 0.001);
+                var data = Signal(length, 8, (_, t) => 0.023 * Math.Sin(Math.Tau * f * t + 0.43) + 0.7, origin: -0.0273);
+                var result = Analyze(data, window);
+                Near(result.Frequencies[7], f);
+                Near(result.RmsAmplitudes[7], 0.023);
+                ComplexNear(result.Means[7], Complex.FromPolarCoordinates(0.023, 0.43 - Math.PI / 2));
+                Near(result.Select(7, cancellationToken: TestContext.Current.CancellationToken).Residual!.Value, 1);
+            }
     }
 
     [Fact(DisplayName = "Uniform rotation, unwrap and two independent frequencies")]

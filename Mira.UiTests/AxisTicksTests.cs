@@ -37,21 +37,21 @@ internal static class AxisTicksTests
         Assert(AxisTicks.SignificantDigits(AxisTicks.Create(-12, 0, 4, true)) == 3, "Widely spaced log ticks must not add unnecessary mantissa digits.");
 
         foreach (var logarithmic in new[] { false, true })
-        foreach (var range in new[] { (-3.31, 0.73), (-0.0229, 0.0229), (43.3, 1327.7), (0.00102, 0.00191), (1e-300, 8e-300), (1e300, 8e300) })
-        {
-            if (logarithmic && range.Item1 <= 0) continue;
-            var min = logarithmic ? Math.Log10(range.Item1) : range.Item1;
-            var max = logarithmic ? Math.Log10(range.Item2) : range.Item2;
-            var ticks = AxisTicks.Create(min, max, 4, logarithmic);
-            Assert(ticks.Count is >= 2 and <= 10, "A usable viewport must have a bounded number of readable ticks.");
-            for (var i = 0; i < ticks.Count; i++)
+            foreach (var range in new[] { (-3.31, 0.73), (-0.0229, 0.0229), (43.3, 1327.7), (0.00102, 0.00191), (1e-300, 8e-300), (1e300, 8e300) })
             {
-                var tick = ticks[i];
-                Assert(double.IsFinite(tick.Value) && double.IsFinite(tick.Position), "Tick values must be finite.");
-                Assert(tick.Position >= Math.BitDecrement(min) && tick.Position <= Math.BitIncrement(max), "Ticks must stay within the viewport.");
-                if (i > 0) Assert(tick.Position > ticks[i - 1].Position, "Ticks must be strictly increasing.");
+                if (logarithmic && range.Item1 <= 0) continue;
+                var min = logarithmic ? Math.Log10(range.Item1) : range.Item1;
+                var max = logarithmic ? Math.Log10(range.Item2) : range.Item2;
+                var ticks = AxisTicks.Create(min, max, 4, logarithmic);
+                Assert(ticks.Count is >= 2 and <= 10, "A usable viewport must have a bounded number of readable ticks.");
+                for (var i = 0; i < ticks.Count; i++)
+                {
+                    var tick = ticks[i];
+                    Assert(double.IsFinite(tick.Value) && double.IsFinite(tick.Position), "Tick values must be finite.");
+                    Assert(tick.Position >= Math.BitDecrement(min) && tick.Position <= Math.BitIncrement(max), "Ticks must stay within the viewport.");
+                    if (i > 0) Assert(tick.Position > ticks[i - 1].Position, "Ticks must be strictly increasing.");
+                }
             }
-        }
         CheckMinorTicks();
         Console.WriteLine("PASS ticks: round linear intervals, negative/sub-hertz ranges, log decades, narrow log zoom, precise labels, superscripts, minor grids and bounded generation.");
     }
@@ -76,24 +76,24 @@ internal static class AxisTicksTests
         Assert(Minor(1e100, 2e100, 4, true, 400).Count == 0, "Out-of-range logarithmic minor ticks must terminate without invalid values.");
 
         foreach (var log in new[] { false, true })
-        foreach (var range in new[] { (-0.33, 0.31), (0.0158, 0.158), (1e-300, 8e-300), (1e300, 8e300), (1000.0, 1000.001) })
-        foreach (var pixels in new[] { 80.0, 400.0, 1200.0 })
-        {
-            if (log && range.Item1 <= 0) continue;
-            var min = log ? Math.Log10(range.Item1) : range.Item1;
-            var max = log ? Math.Log10(range.Item2) : range.Item2;
-            var major = AxisTicks.Create(min, max, 4, log);
-            var minor = AxisTicks.CreateMinor(min, max, major, log, pixels);
-            Assert(minor.Count <= pixels / 8, "Minor grid density must remain bounded by the viewport size.");
-            for (var i = 0; i < minor.Count; i++)
-            {
-                var tick = minor[i];
-                Assert(double.IsFinite(tick.Value) && double.IsFinite(tick.Position) && (!log || tick.Value > 0), "Minor ticks must have valid physical values.");
-                Assert(tick.Position > min && tick.Position < max, "Minor grids must remain inside the plot border.");
-                Assert(major.All(m => Math.Abs(tick.Position - m.Position) / (max - min) * pixels >= 8), "Minor grids must not overlap or crowd major grids.");
-                if (i > 0) Assert((tick.Position - minor[i - 1].Position) / (max - min) * pixels >= 8, "Minor grids must be ordered and sufficiently separated.");
-            }
-        }
+            foreach (var range in new[] { (-0.33, 0.31), (0.0158, 0.158), (1e-300, 8e-300), (1e300, 8e300), (1000.0, 1000.001) })
+                foreach (var pixels in new[] { 80.0, 400.0, 1200.0 })
+                {
+                    if (log && range.Item1 <= 0) continue;
+                    var min = log ? Math.Log10(range.Item1) : range.Item1;
+                    var max = log ? Math.Log10(range.Item2) : range.Item2;
+                    var major = AxisTicks.Create(min, max, 4, log);
+                    var minor = AxisTicks.CreateMinor(min, max, major, log, pixels);
+                    Assert(minor.Count <= pixels / 8, "Minor grid density must remain bounded by the viewport size.");
+                    for (var i = 0; i < minor.Count; i++)
+                    {
+                        var tick = minor[i];
+                        Assert(double.IsFinite(tick.Value) && double.IsFinite(tick.Position) && (!log || tick.Value > 0), "Minor ticks must have valid physical values.");
+                        Assert(tick.Position > min && tick.Position < max, "Minor grids must remain inside the plot border.");
+                        Assert(major.All(m => Math.Abs(tick.Position - m.Position) / (max - min) * pixels >= 8), "Minor grids must not overlap or crowd major grids.");
+                        if (i > 0) Assert((tick.Position - minor[i - 1].Position) / (max - min) * pixels >= 8, "Minor grids must be ordered and sufficiently separated.");
+                    }
+                }
     }
 
     private static string[] Labels(IReadOnlyList<AxisTick> ticks, bool logarithmic)

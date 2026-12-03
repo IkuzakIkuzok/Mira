@@ -1,7 +1,7 @@
-using System.Numerics;
-using System.Reflection;
 using Mira.Controls;
 using Mira.Core.Analysis;
+using System.Numerics;
+using System.Reflection;
 
 namespace Mira.UiTests;
 
@@ -10,23 +10,23 @@ internal static class SelectionPlotDataTests
     public static void Run()
     {
         foreach (var count in new[] { 0, 1, 2, 3999, 4000, 4001, 10001 })
-        foreach (var timePattern in new[] { 0, 1, 2 })
-        {
-            var selection = MakeSelection(count, timePattern);
-            var cache = new SelectionPlotData(selection);
-            Assert(ReferenceEquals(cache.Selection, selection), "Display caching must retain the complete selection for hover and export.");
-            Assert(cache.WeakCount == selection.Points.Count(p => !p.IsReliable), "Weak count must include undisplayed blocks.");
-            Assert(cache.TimedCount == selection.Points.Count(p => p.ElapsedSeconds.HasValue), "Elapsed count must include every available timestamp.");
-            Assert(cache.HasReliableTimedPoint == selection.Points.Any(p => p.IsReliable && p.ElapsedSeconds.HasValue), "Elapsed reliability must use all eligible blocks.");
-            Assert(cache.Covariance.Blocks == count && cache.Covariance.ExcludedBlocks == 0,
-                "Covariance must include every finite block regardless of decimation, phase reliability or missing timestamps.");
-            Assert(cache.Covariance == IqCovariance.Analyze(selection.Points), "Cached covariance must use the complete current block set.");
-            CheckPoints(selection, cache.IqPoints, phase: false, elapsed: false);
-            CheckPoints(selection, cache.PhasePoints(false), phase: true, elapsed: false);
-            CheckPoints(selection, cache.PhasePoints(true), phase: true, elapsed: true);
-            Assert(ReferenceEquals(cache.PhasePoints(false), cache.PhasePoints(false)) &&
-                ReferenceEquals(cache.PhasePoints(true), cache.PhasePoints(true)), "Each phase axis must reuse its point array.");
-        }
+            foreach (var timePattern in new[] { 0, 1, 2 })
+            {
+                var selection = MakeSelection(count, timePattern);
+                var cache = new SelectionPlotData(selection);
+                Assert(ReferenceEquals(cache.Selection, selection), "Display caching must retain the complete selection for hover and export.");
+                Assert(cache.WeakCount == selection.Points.Count(p => !p.IsReliable), "Weak count must include undisplayed blocks.");
+                Assert(cache.TimedCount == selection.Points.Count(p => p.ElapsedSeconds.HasValue), "Elapsed count must include every available timestamp.");
+                Assert(cache.HasReliableTimedPoint == selection.Points.Any(p => p.IsReliable && p.ElapsedSeconds.HasValue), "Elapsed reliability must use all eligible blocks.");
+                Assert(cache.Covariance.Blocks == count && cache.Covariance.ExcludedBlocks == 0,
+                    "Covariance must include every finite block regardless of decimation, phase reliability or missing timestamps.");
+                Assert(cache.Covariance == IqCovariance.Analyze(selection.Points), "Cached covariance must use the complete current block set.");
+                CheckPoints(selection, cache.IqPoints, phase: false, elapsed: false);
+                CheckPoints(selection, cache.PhasePoints(false), phase: true, elapsed: false);
+                CheckPoints(selection, cache.PhasePoints(true), phase: true, elapsed: true);
+                Assert(ReferenceEquals(cache.PhasePoints(false), cache.PhasePoints(false)) &&
+                    ReferenceEquals(cache.PhasePoints(true), cache.PhasePoints(true)), "Each phase axis must reuse its point array.");
+            }
 
         var large = MakeSelection(100000, 1);
         foreach (var elapsed in new[] { false, true })

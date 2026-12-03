@@ -1,8 +1,8 @@
-﻿using System.Reflection;
-using System.Buffers;
-using Mira.Controls;
+﻿using Mira.Controls;
 using Mira.Core.Analysis;
 using Mira.Core.Data;
+using System.Buffers;
+using System.Reflection;
 
 namespace Mira.UiTests;
 

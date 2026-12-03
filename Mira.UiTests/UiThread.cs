@@ -50,7 +50,8 @@ internal static class UiThread
             catch (Exception exception) { failure = exception; }
             if (failure is null) completion.SetResult();
             else completion.SetException(failure);
-        }) { IsBackground = true, Name = "Mira UI test" };
+        })
+        { IsBackground = true, Name = "Mira UI test" };
         thread.SetApartmentState(ApartmentState.STA);
         thread.Start();
         return completion.Task;

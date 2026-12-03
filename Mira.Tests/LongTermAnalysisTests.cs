@@ -28,15 +28,15 @@ public sealed class LongTermAnalysisTests
             Near(means[0], 0.152); Near(means[1], 0.104); Near(means[2], 0.1775);
             var originalSamples = data.Waveforms.Select(w => w.Samples.ToArray()).ToArray();
             foreach (var window in Enum.GetValues<WindowFunction>())
-            foreach (var preprocess in Enum.GetValues<Preprocessing>())
-            {
-                var spectrum = SpectrumAnalyzer.Analyze(data, new(window, preprocess), cancellationToken: TestContext.Current.CancellationToken);
-                spectrum.Select(0, cancellationToken: TestContext.Current.CancellationToken); spectrum.Select(1, 2, cancellationToken: TestContext.Current.CancellationToken); spectrum.Select(2, 3, cancellationToken: TestContext.Current.CancellationToken);
-                var trend = LongTermAnalysis.Create(data, false, cancellationToken: TestContext.Current.CancellationToken);
-                Assert(ReferenceEquals(means, data.GetMeanVoltages(cancellationToken: TestContext.Current.CancellationToken)), "FFT settings and frequency/block selections must reuse raw mean storage.");
-                Assert(trend.Points.Select(p => p.MeanVoltage).SequenceEqual(means), "Long-term means must precede preprocessing and windowing.");
-                Assert(trend.Points.Select(p => p.ElapsedSeconds).SequenceEqual([0.0, 1.75, 7.5]), "Elapsed coordinates must retain actual irregular recording intervals.");
-            }
+                foreach (var preprocess in Enum.GetValues<Preprocessing>())
+                {
+                    var spectrum = SpectrumAnalyzer.Analyze(data, new(window, preprocess), cancellationToken: TestContext.Current.CancellationToken);
+                    spectrum.Select(0, cancellationToken: TestContext.Current.CancellationToken); spectrum.Select(1, 2, cancellationToken: TestContext.Current.CancellationToken); spectrum.Select(2, 3, cancellationToken: TestContext.Current.CancellationToken);
+                    var trend = LongTermAnalysis.Create(data, false, cancellationToken: TestContext.Current.CancellationToken);
+                    Assert(ReferenceEquals(means, data.GetMeanVoltages(cancellationToken: TestContext.Current.CancellationToken)), "FFT settings and frequency/block selections must reuse raw mean storage.");
+                    Assert(trend.Points.Select(p => p.MeanVoltage).SequenceEqual(means), "Long-term means must precede preprocessing and windowing.");
+                    Assert(trend.Points.Select(p => p.ElapsedSeconds).SequenceEqual([0.0, 1.75, 7.5]), "Elapsed coordinates must retain actual irregular recording intervals.");
+                }
             for (var i = 0; i < data.Count; i++) Assert(data.Waveforms[i].Samples.Span.SequenceEqual(originalSamples[i]), "Mean inspection must not modify sample storage.");
             var included = LongTermAnalysis.Create(data, true, cancellationToken: TestContext.Current.CancellationToken);
             Assert(included.UsedCount == 2 && included.Points.Count == 2, "The existing raw clipping flag must govern inclusion.");

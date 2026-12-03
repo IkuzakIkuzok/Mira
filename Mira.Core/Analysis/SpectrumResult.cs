@@ -183,7 +183,8 @@ public sealed class SpectrumResult
         }
         double? residual = rms > ResidualRmsThreshold ? Math.Clamp(this.Means[bin].Magnitude / rms, 0, 1) : null;
         return new FrequencySelection(bin, this.Frequencies[bin], rms, this.Means[bin], residual,
-            threshold, points.AsReadOnly()) { TotalBlocks = totalBlocks, BlockSize = blockSize, Unwrap = unwrap };
+            threshold, points.AsReadOnly())
+        { TotalBlocks = totalBlocks, BlockSize = blockSize, Unwrap = unwrap };
     }
 
     /// <summary>Averages included coefficients and all original recording times for one fixed acquisition interval.</summary>

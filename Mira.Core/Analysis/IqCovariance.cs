@@ -107,10 +107,15 @@ public sealed record IqCovariance
         var defined = result.Blocks >= 2;
         return result with
         {
-            Mean = mean, IsDefined = defined,
-            VarianceI = defined ? 0 : null, VarianceQ = defined ? 0 : null, CovarianceIQ = defined ? 0 : null,
-            MajorVariance = defined ? 0 : null, MinorVariance = defined ? 0 : null,
-            MajorSd = defined ? 0 : null, MinorSd = defined ? 0 : null
+            Mean = mean,
+            IsDefined = defined,
+            VarianceI = defined ? 0 : null,
+            VarianceQ = defined ? 0 : null,
+            CovarianceIQ = defined ? 0 : null,
+            MajorVariance = defined ? 0 : null,
+            MinorVariance = defined ? 0 : null,
+            MajorSd = defined ? 0 : null,
+            MinorSd = defined ? 0 : null
         };
     }
 
@@ -163,9 +168,13 @@ public sealed record IqCovariance
         return result with
         {
             IsDefined = true,
-            VarianceI = RescaleVariance(a, scale), VarianceQ = RescaleVariance(d, scale), CovarianceIQ = RescaleVariance(b, scale),
-            MajorVariance = RescaleVariance(major, scale), MinorVariance = RescaleVariance(minor, scale),
-            MajorSd = FiniteOrNull(Math.Sqrt(major) * scale), MinorSd = FiniteOrNull(Math.Sqrt(minor) * scale),
+            VarianceI = RescaleVariance(a, scale),
+            VarianceQ = RescaleVariance(d, scale),
+            CovarianceIQ = RescaleVariance(b, scale),
+            MajorVariance = RescaleVariance(major, scale),
+            MinorVariance = RescaleVariance(minor, scale),
+            MajorSd = FiniteOrNull(Math.Sqrt(major) * scale),
+            MinorSd = FiniteOrNull(Math.Sqrt(minor) * scale),
             SdRatio = major == 0 ? null : minor <= NearZeroTolerance * major ? double.PositiveInfinity : Math.Sqrt(major / minor),
             PrincipalAxisDegrees = major > 0 && major - minor > CircularityTolerance * major ? angle * 180 / Math.PI : null,
             EllipseAngleRadians = angle,

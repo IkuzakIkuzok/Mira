@@ -1,6 +1,6 @@
-using System.Reflection;
 using Mira.Controls;
 using Mira.Core.Analysis;
+using System.Reflection;
 
 namespace Mira.UiTests;
 
@@ -155,13 +155,13 @@ internal static class FixedIqRangeTests
         var area = Area(plot);
         var changed = 0;
         for (var y = 0; y < plot.Height; y++)
-        for (var x = 0; x < plot.Width; x++)
-        {
-            if (plain.GetPixel(x, y) == annotated.GetPixel(x, y)) continue;
-            Xunit.Assert.True(area.Contains(x, y));
-            Xunit.Assert.True(x < area.Left + 50 && y < area.Top + 50);
-            changed++;
-        }
+            for (var x = 0; x < plot.Width; x++)
+            {
+                if (plain.GetPixel(x, y) == annotated.GetPixel(x, y)) continue;
+                Xunit.Assert.True(area.Contains(x, y));
+                Xunit.Assert.True(x < area.Left + 50 && y < area.Top + 50);
+                changed++;
+            }
         Xunit.Assert.True(changed > 0); // A15
     }
 

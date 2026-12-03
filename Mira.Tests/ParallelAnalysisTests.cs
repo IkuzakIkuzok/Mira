@@ -1,7 +1,7 @@
-using System.Collections.Concurrent;
-using System.Numerics;
 using Mira.Core.Analysis;
 using Mira.Core.Data;
+using System.Collections.Concurrent;
+using System.Numerics;
 
 namespace Mira.Tests;
 
@@ -12,41 +12,41 @@ public sealed class ParallelAnalysisTests
     public void NumericalResults()
     {
         foreach (var length in new[] { 2, 3, 63, 128, 2499 })
-        foreach (var window in Enum.GetValues<WindowFunction>())
-        foreach (var preprocessing in Enum.GetValues<Preprocessing>())
-        {
-            // Cover short records and a non-power-of-two acquisition count.
-            var data = Signal(length, 65);
-            var settings = new AnalysisSettings(window, preprocessing);
-            var singles = data.Waveforms.Select(w => SpectrumAnalyzer.Analyze(
-                new WaveformSet("single acquisition", [w], data.SampleInterval, data.TimeOrigin), settings)).ToArray();
-            SpectrumResult? previous = null;
-            for (var repeat = 0; repeat < 3; repeat++)
-            {
-                var result = SpectrumAnalyzer.Analyze(data, settings, cancellationToken: TestContext.Current.CancellationToken);
-                Throws<IndexOutOfRangeException>(() => result.Coefficient(0, result.Frequencies.Count));
-                Throws<IndexOutOfRangeException>(() => result.Coefficient(data.Count - 1, result.Frequencies.Count));
-                for (var b = 0; b < result.Frequencies.Count; b++)
+            foreach (var window in Enum.GetValues<WindowFunction>())
+                foreach (var preprocessing in Enum.GetValues<Preprocessing>())
                 {
-                    var sum = Complex.Zero;
-                    var sumSquares = 0.0;
-                    for (var n = 0; n < data.Count; n++)
+                    // Cover short records and a non-power-of-two acquisition count.
+                    var data = Signal(length, 65);
+                    var settings = new AnalysisSettings(window, preprocessing);
+                    var singles = data.Waveforms.Select(w => SpectrumAnalyzer.Analyze(
+                        new WaveformSet("single acquisition", [w], data.SampleInterval, data.TimeOrigin), settings)).ToArray();
+                    SpectrumResult? previous = null;
+                    for (var repeat = 0; repeat < 3; repeat++)
                     {
-                        var expected = singles[n].Coefficient(0, b);
-                        Assert(result.Coefficient(n, b) == expected, "Parallel FFTs must preserve each acquisition's coefficients and index.");
-                        sum += expected;
-                        sumSquares += expected.Magnitude * expected.Magnitude;
+                        var result = SpectrumAnalyzer.Analyze(data, settings, cancellationToken: TestContext.Current.CancellationToken);
+                        Throws<IndexOutOfRangeException>(() => result.Coefficient(0, result.Frequencies.Count));
+                        Throws<IndexOutOfRangeException>(() => result.Coefficient(data.Count - 1, result.Frequencies.Count));
+                        for (var b = 0; b < result.Frequencies.Count; b++)
+                        {
+                            var sum = Complex.Zero;
+                            var sumSquares = 0.0;
+                            for (var n = 0; n < data.Count; n++)
+                            {
+                                var expected = singles[n].Coefficient(0, b);
+                                Assert(result.Coefficient(n, b) == expected, "Parallel FFTs must preserve each acquisition's coefficients and index.");
+                                sum += expected;
+                                sumSquares += expected.Magnitude * expected.Magnitude;
+                            }
+                            var mean = sum / data.Count;
+                            Assert((result.Means[b] - mean).Magnitude < 1e-10, "Coherent means must include every acquisition with equal weight.");
+                            Assert(Math.Abs(result.RmsAmplitudes[b] - Math.Sqrt(sumSquares / data.Count)) < 1e-10, "RMS must include every acquisition with equal weight.");
+                        }
+                        if (previous is not null)
+                            Assert(result.Means.SequenceEqual(previous.Means) && result.RmsAmplitudes.SequenceEqual(previous.RmsAmplitudes),
+                                "Scheduling changes must not change the aggregated spectra, including rounding.");
+                        previous = result;
                     }
-                    var mean = sum / data.Count;
-                    Assert((result.Means[b] - mean).Magnitude < 1e-10, "Coherent means must include every acquisition with equal weight.");
-                    Assert(Math.Abs(result.RmsAmplitudes[b] - Math.Sqrt(sumSquares / data.Count)) < 1e-10, "RMS must include every acquisition with equal weight.");
                 }
-                if (previous is not null)
-                    Assert(result.Means.SequenceEqual(previous.Means) && result.RmsAmplitudes.SequenceEqual(previous.RmsAmplitudes),
-                        "Scheduling changes must not change the aggregated spectra, including rounding.");
-                previous = result;
-            }
-        }
     }
 
     [Fact(DisplayName = "Parallel progress callbacks are serialized, monotonic and bounded")]

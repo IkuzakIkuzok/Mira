@@ -1,5 +1,5 @@
-using System.Reflection;
 using Mira.Controls;
+using System.Reflection;
 
 namespace Mira.UiTests;
 
@@ -9,8 +9,8 @@ internal static class EqualScaleTests
     {
         using var plot = new PlotView { EqualScale = true, XUnit = "V", YUnit = "V" };
         foreach (var size in new[] { 80, 128, 200, 400 })
-        foreach (var bounds in new[]
-        {
+            foreach (var bounds in new[]
+            {
             (-0.023, 0.023, -0.023, 0.023),
             (0.0, 2.9, 0.1, 3.0), // Only one axis needs a smaller step to retain two ticks.
             (0.0, 8.0, 1.1, 9.1), // Minor spacing reaches the density threshold at 128 pixels.
@@ -18,10 +18,10 @@ internal static class EqualScaleTests
             (-3.3e-12, 3.1e-12, 1.1e-12, 7.5e-12),
             (1000.0, 1000.001, -0.0003, 0.0007)
         })
-        {
-            SetBounds(plot, bounds);
-            Check(plot, new RectangleF(0, 0, size, size));
-        }
+            {
+                SetBounds(plot, bounds);
+                Check(plot, new RectangleF(0, 0, size, size));
+            }
 
         plot.EqualScale = false;
         SetBounds(plot, (-0.023, 0.023, -0.023, 0.023));

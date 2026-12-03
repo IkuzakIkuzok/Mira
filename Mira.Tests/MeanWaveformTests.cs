@@ -103,7 +103,7 @@ public sealed class MeanWaveformTests
     {
         double[][] samples = [[100, 200, 300], [2, 8, 5], [80, 90, 70], [-3, 6, 0], [900, 800, 700]];
         var data = new WaveformSet("range", samples.Select((s, n) => new Waveform(s, null)
-            { ClippingFlags = n == 2 ? ClippingFlags.Lower : ClippingFlags.None }), 0.1, -1);
+        { ClippingFlags = n == 2 ? ClippingFlags.Lower : ClippingFlags.None }), 0.1, -1);
         var result = MeanWaveform.Create(data, preprocessing, true, 1, 3, TestContext.Current.CancellationToken);
         Assert.Equal(1, result.FirstAcquisition);
         Assert.Equal(3, result.AcquisitionCount);

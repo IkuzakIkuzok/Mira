@@ -1,10 +1,10 @@
+using Mira.Controls;
+using Mira.Core.Analysis;
+using Mira.Core.Data;
 using System.Diagnostics;
 using System.Drawing.Imaging;
 using System.Numerics;
 using System.Reflection;
-using Mira.Controls;
-using Mira.Core.Analysis;
-using Mira.Core.Data;
 
 namespace Mira.UiTests;
 

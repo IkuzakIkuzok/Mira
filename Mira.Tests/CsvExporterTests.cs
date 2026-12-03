@@ -1,8 +1,8 @@
-using System.Globalization;
-using System.Numerics;
 using Mira.Core.Analysis;
 using Mira.Core.Data;
 using Mira.Core.IO;
+using System.Globalization;
+using System.Numerics;
 
 namespace Mira.Tests;
 

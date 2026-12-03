@@ -1,8 +1,8 @@
+using Mira.Controls;
+using Mira.Core.Analysis;
 using System.Globalization;
 using System.Reflection;
 using System.Security.Cryptography;
-using Mira.Controls;
-using Mira.Core.Analysis;
 
 namespace Mira.UiTests;
 

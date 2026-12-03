@@ -1,7 +1,7 @@
-using System.Diagnostics;
-using System.Reflection;
 using Mira.Controls;
 using Mira.Core.Analysis;
+using System.Diagnostics;
+using System.Reflection;
 
 namespace Mira.UiTests;
 
@@ -24,8 +24,11 @@ public sealed class PlotSettingsUiTests
     [InlineData("OrderPalette")]
     public Task EveryStyleMemberChangesRendering(string member) => UiThread.RunAsync(() =>
     {
-        using var plot = new PlotView { Size = new(800, 600), CursorX = 3, Vector = (4, 4), ShowCovarianceEllipse = true,
-            CovarianceEllipse = [new(2, 2), new(4, 2), new(4, 4), new(2, 4), new(2, 2)] };
+        using var plot = new PlotView
+        {
+            Size = new(800, 600), CursorX = 3, Vector = (4, 4), ShowCovarianceEllipse = true,
+            CovarianceEllipse = [new(2, 2), new(4, 2), new(4, 4), new(2, 4), new(2, 2)]
+        };
         PlotPoint[] points = [new(1, 1, Order: 0), new(5, 5, Order: 1), new(2, 3, Weak: true)];
         if (member == "MinorGrid") plot.Vector = null;
         plot.SetData([new("Order", Color.Blue, points, Markers: true, OrderColors: true)], logarithmicX: member == "MinorGrid");

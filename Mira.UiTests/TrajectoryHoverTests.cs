@@ -1,8 +1,8 @@
+using Mira.Controls;
+using Mira.Core.Analysis;
 using System.Drawing.Imaging;
 using System.Numerics;
 using System.Reflection;
-using Mira.Controls;
-using Mira.Core.Analysis;
 
 namespace Mira.UiTests;
 
@@ -74,7 +74,7 @@ internal static class TrajectoryHoverTests
                 var reliable = i != center + 2;
                 return new PhasePoint(i * 3 + 1, i * 3 + (i == 5000 ? 2 : 3), value,
                     reliable ? value.Phase * 180 / Math.PI : null, reliable, null, null)
-                    { ElapsedSeconds = Math.Abs(i - center) <= 5 && i != center + 3 ? i : null };
+                { ElapsedSeconds = Math.Abs(i - center) <= 5 && i != center + 3 ? i : null };
             }).ToArray();
             var synthetic = originalSelection with { Points = points };
             typeof(MainForm).GetField("_selectionPlotData", BindingFlags.Instance | BindingFlags.NonPublic)!.SetValue(form, new SelectionPlotData(synthetic));

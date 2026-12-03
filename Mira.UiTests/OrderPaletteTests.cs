@@ -25,8 +25,12 @@ public sealed class OrderPaletteTests
             var m = v - c;
             var channels = (int)(h / 60) switch
             {
-                0 => new[] { c, x, 0 }, 1 => [x, c, 0], 2 => [0, c, x],
-                3 => [0, x, c], 4 => [x, 0, c], _ => [c, 0, x]
+                0 => new[] { c, x, 0 },
+                1 => [x, c, 0],
+                2 => [0, c, x],
+                3 => [0, x, c],
+                4 => [x, 0, c],
+                _ => [c, 0, x]
             };
             Assert.Equal(channels.Select(n => (int)Math.Round((n + m) * 255)), Rgb(OrderPalette.Default.GetColor(i / 255.0)));
         }

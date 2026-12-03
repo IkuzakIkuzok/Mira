@@ -1,6 +1,6 @@
-using System.Reflection;
 using Mira.Controls;
 using Mira.Core.Analysis;
+using System.Reflection;
 
 namespace Mira.UiTests;
 
