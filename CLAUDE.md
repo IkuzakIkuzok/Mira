@@ -10,6 +10,8 @@ Reply to the human in the language they use. Write everything committed to the r
 
 1. **Discuss**: Understand the human's request and ask about anything unclear.
 2. **Write the spec**: Copy `.agents/spec-template.md` to `.agents/tasks/<Task ID>/spec.md`.
+   - Read `docs/DEVELOPMENT.md` and copy the rules that apply to this task into "4. Constraints".
+     Codex does not read it, so the spec is the only way these rules reach the implementation.
    - Put every externally observable decision in "3. Design".
    - Write test cases in "7. Acceptance criteria" before implementation.
    - Put anything you cannot decide in "9. Open questions".

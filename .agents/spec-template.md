@@ -47,6 +47,8 @@
 - Dependencies: <packages that may be added / are forbidden>
 - Do not modify: <files or types that must not be touched>
 - Conventions: <follow .editorconfig / analyzer settings, etc.>
+- Design rules: <rules from docs/DEVELOPMENT.md that apply here (layer dependencies, validation responsibilities,
+  units, acquisition identity, background publication, etc.), stated concretely for this task>
 
 ## 5. Non-goals
 
