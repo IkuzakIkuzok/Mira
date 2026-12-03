@@ -24,6 +24,8 @@ internal sealed class TimeDomainAnalysisForm : Form
     internal const int MaxSelectedBlocks = 20;
     private readonly CheckBox _showMean = new() { Text = "Mean", Checked = true, AutoSize = true, AccessibleName = "Show mean waveform" };
     private readonly TextBox _blocks = new() { Width = 180, AccessibleName = "Blocks to overlay" };
+    private readonly Button _clearBlocks = new() { Text = "Clear", AutoSize = true, AutoSizeMode = AutoSizeMode.GrowAndShrink, AccessibleName = "Clear blocks" };
+    private readonly ToolTip _toolTip = new();
     private readonly Label _blocksError = new() { AutoSize = true, ForeColor = Color.FromArgb(176, 48, 32) };
     private int _blockSize = 1;
     private int[] _selectedBlocks = [];
@@ -62,14 +64,17 @@ internal sealed class TimeDomainAnalysisForm : Form
         foreach (var preprocessing in Enum.GetValues<Preprocessing>()) this._preprocess.Items.Add(preprocessing);
         this._preprocess.SelectedItem = initialPreprocessing;
         this._preprocess.SelectedIndexChanged += (_, _) => { if (this._source is { } data) _ = BindAsync(data, this._exclude, this._blockSize); };
-        var reset = new Button { Text = "Reset axes", AutoSize = true };
+        var reset = new Button { Text = "Reset axes", AutoSize = true, Margin = new Padding(24, 3, 3, 3) };
         reset.Click += (_, _) => this._plot.ResetView();
+        this._clearBlocks.Click += (_, _) => SetBlocks([]);
+        this._toolTip.SetToolTip(this._clearBlocks, "Remove all block overlays");
         var controls = new FlowLayoutPanel { Dock = DockStyle.Fill, WrapContents = true, Margin = Padding.Empty };
         controls.Controls.Add(new Label { Text = "Preprocess", AutoSize = true, Margin = new Padding(0, 7, 8, 0) });
         controls.Controls.Add(this._preprocess);
         controls.Controls.Add(this._showMean);
         controls.Controls.Add(new Label { Text = "Blocks", AutoSize = true, Margin = new Padding(6, 7, 3, 0) });
         controls.Controls.Add(this._blocks);
+        controls.Controls.Add(this._clearBlocks);
         controls.Controls.Add(reset);
         controls.SetFlowBreak(reset, true);
         controls.Controls.Add(this._blocksError);
@@ -80,7 +85,7 @@ internal sealed class TimeDomainAnalysisForm : Form
             e.SuppressKeyPress = true;
             CommitBlocks();
         };
-        this._blocks.Leave += (_, _) => CommitBlocks();
+        this._blocks.Leave += (_, _) => { if (this.ActiveControl != this._clearBlocks) CommitBlocks(); };
         var notes = new Label
         {
             Dock = DockStyle.Fill, TextAlign = ContentAlignment.MiddleLeft, ForeColor = Color.FromArgb(96, 111, 125),
@@ -280,6 +285,7 @@ internal sealed class TimeDomainAnalysisForm : Form
     {
         if (disposing)
         {
+            this._toolTip.Dispose();
             this._operation?.Cancel();
             this._meanWaveform = null;
             this._source = null;

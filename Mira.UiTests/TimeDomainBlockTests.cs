@@ -10,6 +10,152 @@ namespace Mira.UiTests;
 public sealed class TimeDomainBlockTests
 {
     [Fact]
+    public Task ClearRemovesOverlaysAndDiscardsText() => UiThread.RunAsync(async () =>
+    {
+        using var window = new TimeDomainAnalysisForm();
+        window.Show();
+        var text = Field<TextBox>(window, "_blocks");
+        var error = Field<Label>(window, "_blocksError");
+        var clear = Descendants(window).OfType<Button>().Single(b => b.AccessibleName == "Clear blocks");
+        Assert.True(clear.Enabled);
+        Commit(window, "3-x");
+        Assert.NotEmpty(error.Text);
+        text.Focus();
+        clear.Focus();
+        clear.PerformClick();
+        Assert.Empty(text.Text);
+        Assert.Empty(error.Text);
+        var data = new WaveformSet("clear", [new(new double[] { -99, 99 }, null),
+            new(new double[] { 99, -99 }, null), new(new double[] { -1, 1 }, null)], 0.1, 0);
+        await window.BindAsync(data, false, 1);
+        var mean = Assert.Single(Series(window)).Points;
+        Commit(window, "1, 3"); await Ready(window);
+        Assert.Equal(2, Series(window).Count(s => !s.InLegend));
+        Assert.Contains(Series(window), s => s.OrderColors);
+        clear.PerformClick(); await Ready(window);
+        AssertCleared();
+        var previous = Series(window);
+        clear.PerformClick();
+        Assert.StartsWith("Total ", Field<Label>(window, "_counts").Text);
+        await Task.Yield();
+        Assert.Same(previous, Series(window));
+        Commit(window, "2"); await Ready(window);
+        Commit(window, "3-x");
+        Assert.NotEmpty(error.Text);
+        clear.PerformClick(); await Ready(window);
+        AssertCleared();
+        // Moving focus to Clear must discard even valid, uncommitted text.
+        text.Focus();
+        text.Text = "1";
+        previous = Series(window);
+        clear.Focus();
+        clear.PerformClick();
+        Assert.StartsWith("Total ", Field<Label>(window, "_counts").Text);
+        await Task.Yield();
+        Assert.Same(previous, Series(window));
+        AssertCleared();
+        Field<CheckBox>(window, "_showMean").Checked = false;
+        Commit(window, "2"); await Ready(window);
+        clear.PerformClick(); await Ready(window);
+        Assert.False(Field<CheckBox>(window, "_showMean").Checked);
+        Assert.Empty(Series(window));
+
+        void AssertCleared()
+        {
+            Assert.Empty(text.Text);
+            Assert.Empty(error.Text);
+            Assert.Contains("Shown: none", Field<Label>(window, "_counts").Text);
+            var remaining = Assert.Single(Series(window));
+            Assert.Equal("Mean of used acquisitions", remaining.Name);
+            Assert.Same(mean, remaining.Points);
+            Assert.True(Field<CheckBox>(window, "_showMean").Checked);
+        }
+    });
+
+    [Fact]
+    public Task ClearRescalesOnlyUnadjustedView() => UiThread.RunAsync(async () =>
+    {
+        using var window = new TimeDomainAnalysisForm();
+        window.Show();
+        await window.BindAsync(new WaveformSet("clear bounds", [new(new double[] { -99, 99 }, null),
+            new(new double[] { 97, -97 }, null)], 0.1, 0), false, 1);
+        var plot = Field<PlotView>(window, "_plot");
+        var clear = Descendants(window).OfType<Button>().Single(b => b.Text == "Clear");
+        var home = Bounds(plot);
+        Commit(window, "1"); await Ready(window);
+        Assert.NotEqual(home, Bounds(plot));
+        clear.PerformClick(); await Ready(window);
+        Assert.Equal(home, Bounds(plot));
+        Commit(window, "1"); await Ready(window);
+        var area = Area(plot);
+        MouseWheelInput.Send(plot, new MouseEventArgs(MouseButtons.None, 0,
+            (int)(area.Left + area.Width / 2), (int)(area.Top + area.Height / 2), 120), Keys.Control);
+        var zoomed = Bounds(plot);
+        Assert.True(plot.IsViewAdjusted);
+        clear.PerformClick(); await Ready(window);
+        Assert.Equal(zoomed, Bounds(plot));
+    });
+
+    [Fact]
+    public Task ClearRemovesBlocksSelectedByMainPlotAndTyping() => UiThread.RunAsync(async () =>
+    {
+        using var main = new MainForm { ShowInTaskbar = false };
+        main.Show();
+        await main.LoadFileAsync(TestEnvironment.SamplePath);
+        await MainReady(main);
+        Field<Button>(main, "_timeDomain").PerformClick();
+        var window = Field<TimeDomainAnalysisForm>(main, "_timeDomainWindow");
+        await Ready(window);
+        Commit(window, "1"); await Ready(window);
+        var phase = Field<PlotView>(main, "_phase");
+        var point = Field<SelectionPlotData>(main, "_selectionPlotData").PhasePoints(false)
+            .First(p => ((PhasePoint)p.Tag!).BlockIndex == 1);
+        Click(phase, point, Keys.Control); await Ready(window);
+        Assert.Equal("1, 2", Field<TextBox>(window, "_blocks").Text);
+        Assert.Equal(2, Series(window).Count(s => !s.InLegend));
+        Descendants(window).OfType<Button>().Single(b => b.Text == "Clear").PerformClick();
+        await Ready(window);
+        Assert.Equal("Mean of used acquisitions", Assert.Single(Series(window)).Name);
+        Assert.Empty(Field<TextBox>(window, "_blocks").Text);
+        Assert.Contains("Shown: none", Field<Label>(window, "_counts").Text);
+    });
+
+    [Fact]
+    public Task ClearLayoutSeparatesResetAtDefaultAndMinimumSize() => UiThread.RunAsync(() =>
+    {
+        using var window = new TimeDomainAnalysisForm();
+        window.Show();
+        Assert.Equal(new Size(760, 460), window.MinimumSize);
+        foreach (var size in new[] { window.Size, window.MinimumSize })
+        {
+            window.Size = size;
+            window.PerformLayout();
+            var text = Field<TextBox>(window, "_blocks");
+            var clear = Descendants(window).OfType<Button>().Single(b => b.Text == "Clear");
+            var reset = Descendants(window).OfType<Button>().Single(b => b.Text == "Reset axes");
+            Assert.True(clear.AutoSize);
+            Assert.Equal("Remove all block overlays", Field<ToolTip>(window, "_toolTip").GetToolTip(clear));
+            Assert.True(clear.Left >= text.Right);
+            Assert.Equal(clear.Top, reset.Top);
+            Assert.True(reset.Left - clear.Right >= 24);
+            Assert.True(reset.Left - clear.Right > clear.Left - text.Right);
+            foreach (var parent in new[] { text.Parent!, Field<PlotView>(window, "_plot").Parent! })
+            {
+                var children = parent.Controls.Cast<Control>().ToArray();
+                foreach (var child in children)
+                {
+                    Assert.True(parent.ClientRectangle.Contains(child.Bounds), child.Text);
+                    foreach (var other in children.Where(c => c != child))
+                        Assert.False(child.Bounds.IntersectsWith(other.Bounds), $"{child.Text} overlaps {other.Text}");
+                }
+            }
+            var notes = Descendants(window).OfType<Label>().Single(l => l.Text.Contains("Ctrl+click"));
+            Assert.True(TextRenderer.MeasureText(notes.Text, notes.Font, new Size(notes.Width, int.MaxValue), TextFormatFlags.WordBreak).Height <= notes.Height);
+        }
+        return Task.CompletedTask;
+    });
+
+    [Fact]
     public Task ViewAdjustmentTracksOnlyNavigation() => UiThread.RunAsync(() =>
     {
         using var host = new Form { ClientSize = new Size(800, 600) };
