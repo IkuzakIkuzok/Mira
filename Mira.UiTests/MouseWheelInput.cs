@@ -1,4 +1,4 @@
-using System.ComponentModel;
+﻿using System.ComponentModel;
 using System.Reflection;
 using System.Runtime.ExceptionServices;
 using System.Runtime.InteropServices;
@@ -8,7 +8,11 @@ namespace Mira.UiTests;
 /// <summary>Invokes wheel handling with temporary modifier state on the test UI thread, without sending global input.</summary>
 internal static partial class MouseWheelInput
 {
-    public static void Send(Control control, MouseEventArgs args, Keys modifiers)
+    public static void Send(Control control, MouseEventArgs args, Keys modifiers) => Send(control, args, modifiers, "OnMouseWheel");
+
+    public static void Press(Control control, MouseEventArgs args, Keys modifiers) => Send(control, args, modifiers, "OnMouseDown");
+
+    private static void Send(Control control, MouseEventArgs args, Keys modifiers, string method)
     {
         var original = new byte[256];
         if (!GetKeyboardState(original)) throw new Win32Exception(Marshal.GetLastWin32Error());
@@ -23,7 +27,7 @@ internal static partial class MouseWheelInput
         try
         {
             if (!SetKeyboardState(state)) throw new Win32Exception(Marshal.GetLastWin32Error());
-            control.GetType().GetMethod("OnMouseWheel", BindingFlags.Instance | BindingFlags.NonPublic)!.Invoke(control, [args]);
+            control.GetType().GetMethod(method, BindingFlags.Instance | BindingFlags.NonPublic)!.Invoke(control, [args]);
         }
         catch (Exception exception) { inputFailure = ExceptionDispatchInfo.Capture(exception); }
         finally

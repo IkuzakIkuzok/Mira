@@ -147,7 +147,12 @@ public sealed class MainForm : Form
         this._window.SelectedIndexChanged += async (_, _) => await ReanalyzeAsync();
         this._preprocess.SelectedIndexChanged += async (_, _) => await ReanalyzeAsync();
         this._excludeClipped.CheckedChanged += async (_, _) => await UpdatePopulationAsync();
-        this._block.ValueChanged += (_, _) => QueueSelection();
+        this._block.ValueChanged += (_, _) =>
+        {
+            QueueSelection();
+            if (this._result is { } result)
+                _ = this._timeDomainWindow?.BindAsync(result.Data, result.Settings.ExcludePossiblyClipped, (int)this._block.Value);
+        };
         this._unwrap.CheckedChanged += (_, _) => QueueSelection();
         this._trajectory.CheckedChanged += (_, _) => RenderSelection();
         this._covarianceEllipse.CheckedChanged += (_, _) =>
@@ -169,6 +174,8 @@ public sealed class MainForm : Form
         // I/Q details use the persistent readout so tooltips do not cover the local trajectory.
         this._iq.HoverNeighborhood = tag => PlotNeighborhood(tag, phase: false);
         this._phase.HoverNeighborhood = tag => PlotNeighborhood(tag, phase: true);
+        this._phase.PointClicked += ToggleTimeDomainBlock;
+        this._iq.PointClicked += ToggleTimeDomainBlock;
         this._phase.PointInspected += InspectPoint;
         this._phase.PointInspected += tag => HighlightLinkedPoint(tag, phase: false);
         this._iq.PointInspected += InspectPoint;
@@ -401,7 +408,7 @@ public sealed class MainForm : Form
             window.Show(this);
         }
         if (window.WindowState == FormWindowState.Minimized) window.WindowState = FormWindowState.Normal;
-        _ = window.BindAsync(result.Data, result.Settings.ExcludePossiblyClipped);
+        _ = window.BindAsync(result.Data, result.Settings.ExcludePossiblyClipped, (int)this._block.Value);
         window.Activate();
     }
 
@@ -554,7 +561,7 @@ public sealed class MainForm : Form
         this._selectionPlotData = null;
         RenderMetadata();
         _ = this._longTermWindow?.BindAsync(result.Data, result.Settings.ExcludePossiblyClipped);
-        _ = this._timeDomainWindow?.BindAsync(result.Data, result.Settings.ExcludePossiblyClipped);
+        _ = this._timeDomainWindow?.BindAsync(result.Data, result.Settings.ExcludePossiblyClipped, (int)this._block.Value);
         RenderSpectrum(true);
         var data = result.Data;
         var warnings = SourceWarnings.Describe(data);
@@ -800,6 +807,12 @@ public sealed class MainForm : Form
         target.HighlightPoint(phase ? SelectionPlotData.PhasePlotPoint(points, index, elapsed) : SelectionPlotData.IqPoint(points, index));
     }
 
+    private void ToggleTimeDomainBlock(object tag, Keys modifiers)
+    {
+        if (modifiers == Keys.Control && this._timeDomainWindow is { } window && this.IsSelectionCurrent && tag is PhasePoint point)
+            window.ToggleBlock(point.BlockIndex + 1);
+    }
+
     private void InspectPoint(object? tag)
     {
         if (tag is PhasePoint point) this._point.Text = Describe(point);
@@ -813,7 +826,7 @@ public sealed class MainForm : Form
     }
 
     private static string TimeText(DateTime? time) => time?.ToString("yyyy-MM-dd HH:mm:ss.fff", CultureInfo.CurrentCulture) ?? "None";
-    private static string Describe(PhasePoint p) => $"Acquisitions {p.FirstAcquisition:N0}–{p.LastAcquisition:N0}{(p.UsedAcquisitions < p.AcquisitionCount ? $" (Used {p.UsedAcquisitions:N0})" : "")}   |C| = {SiUnits.Format(p.Amplitude, "V", 7)}   Phase = {(p.PhaseDegrees.HasValue ? $"{p.PhaseDegrees:F3}°" : "undefined (low amplitude)")}   I = {SiUnits.Format(p.Coefficient.Real, "V")}   Q = {SiUnits.Format(p.Coefficient.Imaginary, "V")}\nElapsed = {(p.ElapsedSeconds.HasValue ? SiUnits.Format(p.ElapsedSeconds.Value, "s", 9) : "unavailable")}   Recorded {TimeText(p.FirstRecordedAt)} to {TimeText(p.LastRecordedAt)}";
+    private string Describe(PhasePoint p) => (this.Selection?.BlockSize > 1 ? $"Block {p.BlockIndex + 1:N0}: " : "") + $"Acquisitions {p.FirstAcquisition:N0}–{p.LastAcquisition:N0}{(p.UsedAcquisitions < p.AcquisitionCount ? $" (Used {p.UsedAcquisitions:N0})" : "")}   |C| = {SiUnits.Format(p.Amplitude, "V", 7)}   Phase = {(p.PhaseDegrees.HasValue ? $"{p.PhaseDegrees:F3}°" : "undefined (low amplitude)")}   I = {SiUnits.Format(p.Coefficient.Real, "V")}   Q = {SiUnits.Format(p.Coefficient.Imaginary, "V")}\nElapsed = {(p.ElapsedSeconds.HasValue ? SiUnits.Format(p.ElapsedSeconds.Value, "s", 9) : "unavailable")}   Recorded {TimeText(p.FirstRecordedAt)} to {TimeText(p.LastRecordedAt)}";
 
     private void ShowExportMenu()
     {

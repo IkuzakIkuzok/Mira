@@ -1,4 +1,6 @@
 ﻿using System.ComponentModel;
+using System.Globalization;
+using System.Text.RegularExpressions;
 using Mira.Controls;
 using Mira.Core.Analysis;
 using Mira.Core.Data;
@@ -19,6 +21,17 @@ internal sealed class TimeDomainAnalysisForm : Form
         Title = "Mean waveform", XLabel = "Time", XUnit = "s",
         YLabel = "Mean voltage", YUnit = "V", AccessibleName = "Mean waveform"
     };
+    internal const int MaxSelectedBlocks = 20;
+    private readonly CheckBox _showMean = new() { Text = "Mean", Checked = true, AutoSize = true, AccessibleName = "Show mean waveform" };
+    private readonly TextBox _blocks = new() { Width = 180, AccessibleName = "Blocks to overlay" };
+    private readonly Label _blocksError = new() { AutoSize = true, ForeColor = Color.FromArgb(176, 48, 32) };
+    private int _blockSize = 1;
+    private int[] _selectedBlocks = [];
+    private PreparedWaveform? _preparedMean;
+    private PreparedWaveform[] _preparedBlocks = [];
+    private bool _resetPending;
+    private sealed record PreparedWaveform(MeanWaveform Analysis, IReadOnlyList<PlotPoint> Points);
+    private int TotalBlocks => this._source is { } data ? (data.Count - 1) / this._blockSize + 1 : 0;
     private WaveformSet? _source;
     private bool _exclude;
     private Preprocessing _preparedPreprocessing;
@@ -48,24 +61,37 @@ internal sealed class TimeDomainAnalysisForm : Form
         this._preprocess.Format += (_, e) => { if (e.ListItem is Preprocessing preprocessing) e.Value = MainForm.PreprocessingText(preprocessing); };
         foreach (var preprocessing in Enum.GetValues<Preprocessing>()) this._preprocess.Items.Add(preprocessing);
         this._preprocess.SelectedItem = initialPreprocessing;
-        this._preprocess.SelectedIndexChanged += (_, _) => { if (this._source is { } data) _ = BindAsync(data, this._exclude); };
+        this._preprocess.SelectedIndexChanged += (_, _) => { if (this._source is { } data) _ = BindAsync(data, this._exclude, this._blockSize); };
         var reset = new Button { Text = "Reset axes", AutoSize = true };
         reset.Click += (_, _) => this._plot.ResetView();
-        var controls = new FlowLayoutPanel { Dock = DockStyle.Fill, WrapContents = false, Margin = Padding.Empty };
+        var controls = new FlowLayoutPanel { Dock = DockStyle.Fill, WrapContents = true, Margin = Padding.Empty };
         controls.Controls.Add(new Label { Text = "Preprocess", AutoSize = true, Margin = new Padding(0, 7, 8, 0) });
         controls.Controls.Add(this._preprocess);
+        controls.Controls.Add(this._showMean);
+        controls.Controls.Add(new Label { Text = "Blocks", AutoSize = true, Margin = new Padding(6, 7, 3, 0) });
+        controls.Controls.Add(this._blocks);
         controls.Controls.Add(reset);
+        controls.SetFlowBreak(reset, true);
+        controls.Controls.Add(this._blocksError);
+        this._showMean.CheckedChanged += (_, _) => { if (this._operation is null) Publish(false); };
+        this._blocks.KeyDown += (_, e) =>
+        {
+            if (e.KeyCode != Keys.Enter) return;
+            e.SuppressKeyPress = true;
+            CommitBlocks();
+        };
+        this._blocks.Leave += (_, _) => CommitBlocks();
         var notes = new Label
         {
             Dock = DockStyle.Fill, TextAlign = ContentAlignment.MiddleLeft, ForeColor = Color.FromArgb(96, 111, 125),
-            Text = "Equal-weight average of the used acquisitions after each one's preprocessing; no window is applied.\nComponents not phase-locked to the acquisition start average toward zero.   Ctrl+wheel: zoom   Right-drag: pan   Double-click: reset."
+            Text = "Equal-weight average of the used acquisitions after each one's preprocessing; no window is applied.\nComponents not phase-locked to the acquisition start average toward zero.   Ctrl+wheel: zoom   Right-drag: pan   Double-click: reset.\nCtrl+click a Phase evolution or Complex plane point in the main window to toggle its block."
         };
         var root = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = 1, RowCount = 5, Padding = new Padding(12) };
         root.RowStyles.Add(new RowStyle(SizeType.Absolute, 28));
-        root.RowStyles.Add(new RowStyle(SizeType.Absolute, 36));
-        root.RowStyles.Add(new RowStyle(SizeType.Absolute, 48));
-        root.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
+        root.RowStyles.Add(new RowStyle(SizeType.Absolute, 56));
         root.RowStyles.Add(new RowStyle(SizeType.Absolute, 64));
+        root.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
+        root.RowStyles.Add(new RowStyle(SizeType.Absolute, 80));
         root.Controls.Add(this._file, 0, 0);
         root.Controls.Add(controls, 0, 1);
         root.Controls.Add(this._counts, 0, 2);
@@ -77,57 +103,176 @@ internal sealed class TimeDomainAnalysisForm : Form
 
     /// <summary>Binds committed data and exclusion, skipping an unchanged prepared or pending selection.</summary>
     /// <remarks>UI-thread only. Each replacement cancels prior work; operation identity rejects stale A-B-A completions.</remarks>
-    internal async Task BindAsync(WaveformSet data, bool excludePossiblyClipped)
+    internal Task BindAsync(WaveformSet data, bool excludePossiblyClipped, int blockSize)
     {
-        if (this.IsDisposed) return;
+        if (blockSize < 1) throw new ArgumentOutOfRangeException(nameof(blockSize));
+        if (this.IsDisposed) return Task.CompletedTask;
         var preprocessing = (Preprocessing)this._preprocess.SelectedItem!;
-        if (ReferenceEquals(this._source, data) && this._exclude == excludePossiblyClipped && this._preparedPreprocessing == preprocessing &&
-            (this._meanWaveform is not null || this._operation is not null)) return;
+        var sameData = ReferenceEquals(this._source, data);
+        var sameMean = sameData && this._exclude == excludePossiblyClipped && this._preparedPreprocessing == preprocessing;
+        var sameBlocks = sameData && this._blockSize == blockSize;
+        if (sameMean && sameBlocks && (this._meanWaveform is not null || this._operation is not null)) return Task.CompletedTask;
+        if (!sameBlocks)
+        {
+            this._selectedBlocks = [];
+            this._blocks.Text = "";
+            this._blocksError.Text = "";
+        }
+        if (!sameMean) this._preparedMean = null;
+        this._source = data;
+        this._exclude = excludePossiblyClipped;
+        this._blockSize = blockSize;
+        this._preparedPreprocessing = preprocessing;
+        this.Text = $"Mira — Time-domain analysis — {Path.GetFileName(data.Source)}";
+        this._file.Text = data.Source;
+        return PrepareAsync(true);
+    }
+
+    private async Task PrepareAsync(bool resetView)
+    {
+        if (this._source is not { } data || this.IsDisposed) return;
+        this._resetPending |= resetView;
         using var operation = new CancellationTokenSource();
         this._operation?.Cancel();
         this._operation = operation;
-        this._source = data;
-        this._exclude = excludePossiblyClipped;
-        this._preparedPreprocessing = preprocessing;
-        this._meanWaveform = null;
-        this.Text = $"Mira — Time-domain analysis — {Path.GetFileName(data.Source)}";
-        this._file.Text = data.Source;
+        var preprocessing = this._preparedPreprocessing;
+        var exclude = this._exclude;
+        var blockSize = this._blockSize;
+        var blocks = this._selectedBlocks;
+        var cachedMean = this._preparedMean;
+        if (cachedMean is null)
+        {
+            this._meanWaveform = null;
+            this._preparedBlocks = [];
+            this._plot.EmptyText = "Preparing mean waveform…";
+            this._plot.SetData([]);
+        }
         this._counts.Text = "Preparing mean waveform…";
-        this._plot.EmptyText = "Preparing mean waveform…";
-        this._plot.SetData([]);
         try
         {
             var prepared = await Task.Run(() =>
             {
-                var analysis = MeanWaveform.Create(data, preprocessing, excludePossiblyClipped, operation.Token);
-                var points = new PlotPoint[analysis.Voltages.Count];
-                for (var k = 0; k < points.Length; k++)
+                PreparedWaveform Prepare(MeanWaveform analysis)
                 {
-                    if ((k & 4095) == 0) operation.Token.ThrowIfCancellationRequested();
-                    points[k] = new PlotPoint(data.TimeOrigin + k * data.SampleInterval, analysis.Voltages[k]);
+                    var points = new PlotPoint[analysis.Voltages.Count];
+                    for (var k = 0; k < points.Length; k++)
+                    {
+                        if ((k & 4095) == 0) operation.Token.ThrowIfCancellationRequested();
+                        points[k] = new PlotPoint(data.TimeOrigin + k * data.SampleInterval, analysis.Voltages[k]);
+                    }
+                    return new PreparedWaveform(analysis, Array.AsReadOnly(points));
                 }
-                return (Analysis: analysis, Points: Array.AsReadOnly(points));
+                var mean = cachedMean ?? Prepare(MeanWaveform.Create(data, preprocessing, exclude, operation.Token));
+                var overlays = blocks.Select(block =>
+                {
+                    var first = (block - 1) * blockSize;
+                    return Prepare(MeanWaveform.Create(data, preprocessing, exclude, first, Math.Min(blockSize, data.Count - first), operation.Token));
+                }).ToArray();
+                operation.Token.ThrowIfCancellationRequested();
+                return (Mean: mean, Blocks: overlays);
             }, operation.Token);
-            if (this.IsDisposed || operation.IsCancellationRequested || this._operation != operation || !ReferenceEquals(this._source, data) ||
-                this._exclude != excludePossiblyClipped || (Preprocessing)this._preprocess.SelectedItem! != preprocessing) return;
-            this._meanWaveform = prepared.Analysis;
-            this._counts.Text = $"Total {data.Count:N0} / {ClippingSummary.Format(data)} / Used {prepared.Analysis.UsedCount:N0}    Exclusion {(excludePossiblyClipped ? "ON" : "OFF")}\n" +
-                $"Samples {data.SampleCount:N0}    Δt = {SiUnits.Format(data.SampleInterval, "s")}    Time axis [{SiUnits.Format(data.TimeOrigin, "s")}, {SiUnits.Format(data.LastSampleTime, "s")}]";
-            this._plot.EmptyText = "No acquisitions used. Change exclusion in the main window.";
-            this._plot.SetData([new PlotSeries("Mean of used acquisitions", this._settings.CoherentAmplitude, prepared.Points)]);
+            if (this.IsDisposed || operation.IsCancellationRequested || this._operation != operation) return;
+            this._preparedMean = prepared.Mean;
+            this._meanWaveform = prepared.Mean.Analysis;
+            this._preparedBlocks = prepared.Blocks;
+            Publish(this._resetPending);
+            this._resetPending = false;
         }
         catch (OperationCanceledException) { }
         catch (OutOfMemoryException)
         {
             if (!this.IsDisposed && this._operation == operation)
             {
-                this._meanWaveform = null;
-                this._counts.Text = "Insufficient memory to prepare time-domain data. Close and reopen this window to retry.";
                 this._plot.EmptyText = "Mean-waveform data unavailable.";
-                this._plot.Invalidate();
+                this._plot.SetData([]);
+                this._counts.Text = "Insufficient memory to prepare time-domain data. Close and reopen this window to retry.";
             }
         }
         finally { if (this._operation == operation) this._operation = null; }
+    }
+
+    private void Publish(bool resetView)
+    {
+        if (this._source is not { } data || this._preparedMean is not { } mean) return;
+        var series = new List<PlotSeries>();
+        if (this._showMean.Checked) series.Add(new PlotSeries("Mean of used acquisitions", this._settings.CoherentAmplitude, mean.Points));
+        var unused = new List<int>();
+        foreach (var block in this._preparedBlocks)
+        {
+            var number = block.Analysis.FirstAcquisition / this._blockSize + 1;
+            if (block.Analysis.UsedCount == 0) { unused.Add(number); continue; }
+            var order = (number - 1) / (double)Math.Max(1, TotalBlocks - 1);
+            series.Add(new PlotSeries($"Block {number:N0}", this._settings.Style.OrderPalette.GetColor(order), block.Points) { InLegend = false });
+        }
+        if (this._selectedBlocks.Length > 0)
+            series.Add(new PlotSeries("Selected blocks (color: acquisition order)", Color.Empty, [], OrderColors: true));
+        this._counts.Text = $"Total {data.Count:N0} / {ClippingSummary.Format(data)} / Used {mean.Analysis.UsedCount:N0}    Exclusion {(this._exclude ? "ON" : "OFF")}\n" +
+            $"Samples {data.SampleCount:N0}    Δt = {SiUnits.Format(data.SampleInterval, "s")}    Time axis [{SiUnits.Format(data.TimeOrigin, "s")}, {SiUnits.Format(data.LastSampleTime, "s")}]\n" +
+            $"Block size {this._blockSize:N0} ({TotalBlocks:N0} blocks)    Shown: {(this._selectedBlocks.Length == 0 ? "none" : Normalize(this._selectedBlocks))}" +
+            (unused.Count == 0 ? "" : $"    No used acquisitions: {Normalize(unused)}");
+        this._plot.EmptyText = "No acquisitions used. Change exclusion in the main window.";
+        this._plot.SetData(series, resetView: resetView);
+    }
+
+    private void CommitBlocks()
+    {
+        if (this._source is null) { this._blocksError.Text = "Open a measurement first"; return; }
+        var selected = new SortedSet<int>();
+        foreach (var token in Regex.Split(this._blocks.Text, @"[,\s]+").Where(t => t.Length > 0))
+        {
+            var match = Regex.Match(token, @"^([0-9]+)(?:[-–]([0-9]+))?$");
+            if (!match.Success || !int.TryParse(match.Groups[1].Value, NumberStyles.None, CultureInfo.InvariantCulture, out var first) || first < 1 ||
+                !int.TryParse(match.Groups[2].Success ? match.Groups[2].Value : match.Groups[1].Value, NumberStyles.None, CultureInfo.InvariantCulture, out var last) || last < first)
+            { this._blocksError.Text = $"Invalid: {token}"; return; }
+            if (first > TotalBlocks || last > TotalBlocks)
+            { this._blocksError.Text = $"Block {(first > TotalBlocks ? first : last):N0} exceeds {TotalBlocks:N0} blocks"; return; }
+            for (var n = first; ; n++)
+            {
+                selected.Add(n);
+                if (selected.Count > MaxSelectedBlocks) { this._blocksError.Text = "At most 20 blocks"; return; }
+                if (n == last) break;
+            }
+        }
+        SetBlocks(selected.ToArray());
+    }
+
+    internal void ToggleBlock(int block)
+    {
+        if (this._source is null || block < 1 || block > TotalBlocks) return;
+        var selected = new SortedSet<int>(this._selectedBlocks);
+        if (!selected.Remove(block))
+        {
+            if (selected.Count == MaxSelectedBlocks) { this._blocksError.Text = "At most 20 blocks"; return; }
+            selected.Add(block);
+        }
+        SetBlocks(selected.ToArray());
+    }
+
+    private void SetBlocks(int[] blocks)
+    {
+        this._blocks.Text = Normalize(blocks);
+        this._blocksError.Text = "";
+        if (this._selectedBlocks.SequenceEqual(blocks)) return;
+        this._selectedBlocks = blocks;
+        _ = PrepareAsync(false);
+    }
+
+    private static string Normalize(IEnumerable<int> blocks)
+    {
+        var numbers = blocks.ToArray();
+        var parts = new List<string>();
+        for (var i = 0; i < numbers.Length; i++)
+        {
+            var end = i;
+            while (end + 1 < numbers.Length && numbers[end + 1] == numbers[end] + 1) end++;
+            if (end - i >= 2)
+            {
+                parts.Add($"{numbers[i]}-{numbers[end]}");
+                i = end;
+            }
+            else parts.Add(numbers[i].ToString(CultureInfo.InvariantCulture));
+        }
+        return string.Join(", ", parts);
     }
 
     /// <inheritdoc/>

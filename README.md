@@ -1,4 +1,4 @@
-# Mira
+﻿# Mira
 
 **Multishot Inspection of Resonance and Amplitude**
 
@@ -77,7 +77,8 @@ Block boundaries, acquisition numbers, and recording-time positions stay fixed.
 For example, with Block size 100, excluding five of acquisitions 1–100 leaves
 that block at 1–100 with 95 used shots; the next block still starts at 101.
 Empty blocks have no point and break trajectories and phase unwrapping. The
-point readout reports Used when a block has excluded shots. The overall mean
+point readout reports Used when a block has excluded shots and prefixes `Block n:`
+when Block size is greater than 1. The overall mean
 weights included shots equally, while covariance still weights each nonempty
 block mean equally. Different used counts can therefore give block points
 different variances.
@@ -208,6 +209,15 @@ The window follows the main window's loaded file and clipped exclusion setting.
 Its Preprocess selection starts from the main window's selection when opened,
 then remains independent. Components not phase-locked to the acquisition start
 average toward zero.
+
+Overlay blocks by entering a list such as `1, 5, 10-12` in **Blocks** (up to
+20 distinct blocks), then pressing Enter or leaving the box. Block numbering
+follows the main window's **Block size**; size 1 shows individual shots.
+**Ctrl+click** a Phase evolution or Complex plane point to toggle its block;
+a plain click still only inspects. Overlay colors match acquisition order in
+the main plots. Uncheck **Mean** to hide the whole-file mean. Changing Block
+size or loading another file clears the selection; exclusion and Preprocess
+changes keep the selection and recompute its waveforms.
 
 ## Exporting CSV
 

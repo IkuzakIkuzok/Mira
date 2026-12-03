@@ -54,16 +54,16 @@ internal static class TimeDomainUiTests
         selector.SelectedItem = Preprocessing.RemoveMean;
         await Ready(window);
         Check(window, data, Preprocessing.RemoveMean, false);
-        var off = window.BindAsync(data, false);
-        var on = window.BindAsync(data, true);
-        var lastOff = window.BindAsync(data, false);
+        var off = window.BindAsync(data, false, 1);
+        var on = window.BindAsync(data, true, 1);
+        var lastOff = window.BindAsync(data, false, 1);
         await Task.WhenAll(off, on, lastOff);
         Check(window, data, Preprocessing.RemoveMean, false);
 
         // Hold completed continuations to ensure an old A cannot overwrite the last A.
-        var first = SelectionOrderingTests.StartHeld(() => window.BindAsync(data, true)); await first.Ready;
-        var middle = SelectionOrderingTests.StartHeld(() => window.BindAsync(data, false)); await middle.Ready;
-        var last = SelectionOrderingTests.StartHeld(() => window.BindAsync(data, true)); await last.Ready;
+        var first = SelectionOrderingTests.StartHeld(() => window.BindAsync(data, true, 1)); await first.Ready;
+        var middle = SelectionOrderingTests.StartHeld(() => window.BindAsync(data, false, 1)); await middle.Ready;
+        var last = SelectionOrderingTests.StartHeld(() => window.BindAsync(data, true, 1)); await last.Ready;
         await middle.FinishAsync(); await last.FinishAsync();
         var current = Series(window).Points;
         await first.FinishAsync();
@@ -71,10 +71,10 @@ internal static class TimeDomainUiTests
         Check(window, data, Preprocessing.RemoveMean, true);
 
         var other = new WaveformSet("all clipped", [new(new double[] { 1, 4, 2 }, null) { ClippingFlags = ClippingFlags.Lower }], 0.1, -0.2);
-        await window.BindAsync(other, true);
+        await window.BindAsync(other, true, 1);
         Assert.Empty(Series(window).Points);
         Assert.Equal("No acquisitions used. Change exclusion in the main window.", Field<PlotView>(window, "_plot").EmptyText);
-        await window.BindAsync(other, false);
+        await window.BindAsync(other, false, 1);
         Check(window, other, Preprocessing.RemoveMean, false);
         window.Close();
         Assert.True(window.IsDisposed);

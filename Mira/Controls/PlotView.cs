@@ -30,6 +30,8 @@ internal enum MarkerShape
 internal sealed record PlotSeries(string Name, Color Color, IReadOnlyList<PlotPoint> Points,
     bool Lines = true, bool Markers = false, bool OrderColors = false)
 {
+    /// <summary>Whether this series contributes a legend entry.</summary>
+    internal bool InLegend { get; init; } = true;
     /// <summary>Optional continuity check for consecutive point tags, including decimated and hover points.</summary>
     internal Func<object?, object?, bool>? CanConnect { get; init; }
     /// <summary>Shape of reliable point markers; circles preserve the default rendering of existing plots.</summary>
@@ -166,6 +168,8 @@ internal sealed class PlotView : Control
     public event Action<int>? XSelectionScrolled;
     /// <summary>Occurs on local inspection or clearing, supplying the point's tag or null; linked updates do not raise it.</summary>
     public event Action<object?>? PointInspected;
+    /// <summary>Raised after inspection on a left press selecting a tagged marker point.</summary>
+    public event Action<object, Keys>? PointClicked;
 
     /// <summary>Creates a double-buffered interactive plot using the application's default colors.</summary>
     public PlotView()
@@ -387,6 +391,7 @@ internal sealed class PlotView : Control
         var legendX = 14f;
         foreach (var series in this._series)
         {
+            if (!series.InLegend) continue;
             var sampleWidth = series.OrderColors ? 64 : 18;
             if (series.OrderColors)
             {
@@ -772,7 +777,12 @@ internal sealed class PlotView : Control
             this.Capture = true;
         }
         if (e.Button == MouseButtons.Left && this.SelectX) XSelected?.Invoke(FromScreenX(e.X));
-        else if (e.Button == MouseButtons.Left) Inspect(e.Location);
+        else if (e.Button == MouseButtons.Left)
+        {
+            var modifiers = ModifierKeys;
+            var tag = Inspect(e.Location);
+            if (tag is not null) PointClicked?.Invoke(tag, modifiers);
+        }
     }
 
     /// <inheritdoc/>
@@ -797,10 +807,10 @@ internal sealed class PlotView : Control
         else Inspect(e.Location);
     }
 
-    private void Inspect(Point location)
+    private object? Inspect(Point location)
     {
         var area = this.PlotArea;
-        if (!area.Contains(location)) { SetHighlight(null, null); return; }
+        if (!area.Contains(location)) { SetHighlight(null, null); return null; }
         PlotPoint? nearest = null;
         PlotSeries? nearestSeries = null;
         var distance = 100.0;
@@ -820,6 +830,7 @@ internal sealed class PlotView : Control
         foreach (var series in this._series)
             if (series.Markers) Consider(series, series.Points);
         SetHighlight(nearest, nearestSeries);
+        return nearest?.Tag;
     }
 
     /// <summary>Highlights an external point using the first marker series, or clears the highlight when null.</summary>

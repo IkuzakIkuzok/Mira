@@ -93,6 +93,51 @@ public sealed class MeanWaveformTests
         for (var n = 0; n < data.Count; n++) Assert.True(data.Waveforms[n].Samples.Span.SequenceEqual(samples[n]));
     }
 
+    [Theory]
+    [InlineData(Preprocessing.None)]
+    [InlineData(Preprocessing.RemoveMean)]
+    [InlineData(Preprocessing.LinearDetrend)]
+    public void RangeAverageUsesOriginalIndicesAndIndependentBaselines(Preprocessing preprocessing)
+    {
+        double[][] samples = [[100, 200, 300], [2, 8, 5], [80, 90, 70], [-3, 6, 0], [900, 800, 700]];
+        var data = new WaveformSet("range", samples.Select((s, n) => new Waveform(s, null)
+            { ClippingFlags = n == 2 ? ClippingFlags.Lower : ClippingFlags.None }), 0.1, -1);
+        var result = MeanWaveform.Create(data, preprocessing, true, 1, 3, TestContext.Current.CancellationToken);
+        Assert.Equal(1, result.FirstAcquisition);
+        Assert.Equal(3, result.AcquisitionCount);
+        Assert.Equal(2, result.UsedCount);
+        for (var k = 0; k < 3; k++)
+        {
+            var expected = new[] { samples[1], samples[3] }.Average(row => row[k] -
+                (preprocessing == Preprocessing.None ? 0 : row.Average()) -
+                (preprocessing == Preprocessing.LinearDetrend ? (row[2] - row[0]) / 2 * (k - 1) : 0));
+            Near(result.Voltages[k], expected);
+        }
+        var empty = MeanWaveform.Create(data, preprocessing, true, 2, 1, TestContext.Current.CancellationToken);
+        Assert.Equal(0, empty.UsedCount);
+        Assert.Empty(empty.Voltages);
+        var whole = MeanWaveform.Create(data, preprocessing, true, TestContext.Current.CancellationToken);
+        Assert.Equal(0, whole.FirstAcquisition);
+        Assert.Equal(data.Count, whole.AcquisitionCount);
+        Assert.Equal(whole.Voltages, MeanWaveform.Create(data, preprocessing, true, 0, data.Count, TestContext.Current.CancellationToken).Voltages);
+    }
+
+    [Fact]
+    public void RangeValidationAndCancellation()
+    {
+        var data = Set([[double.NaN, 2], [1, 3], [double.PositiveInfinity, 4]]);
+        Assert.Equal(new double[] { 1, 3 }, MeanWaveform.Create(data, Preprocessing.None, false, 1, 1, TestContext.Current.CancellationToken).Voltages);
+        Assert.Throws<InvalidDataException>(() => MeanWaveform.Create(data, Preprocessing.None, false, 0, 2, TestContext.Current.CancellationToken));
+        Assert.Throws<InvalidDataException>(() => MeanWaveform.Create(data, Preprocessing.None, false, 1, 2, TestContext.Current.CancellationToken));
+        foreach (var (first, count) in new[] { (-1, 1), (0, 0), (2, 2), (1, int.MaxValue), (int.MaxValue, 1) })
+            Assert.Throws<ArgumentOutOfRangeException>(() => MeanWaveform.Create(data, Preprocessing.None, false, first, count, TestContext.Current.CancellationToken));
+        Assert.Throws<ArgumentNullException>(() => MeanWaveform.Create(null!, Preprocessing.None, false, 0, 1, TestContext.Current.CancellationToken));
+        Assert.Throws<ArgumentException>(() => MeanWaveform.Create(data, (Preprocessing)99, false, 1, 1, TestContext.Current.CancellationToken));
+        using var canceled = new CancellationTokenSource();
+        canceled.Cancel();
+        Assert.Throws<OperationCanceledException>(() => MeanWaveform.Create(data, Preprocessing.None, false, 1, 1, canceled.Token));
+    }
+
     private static WaveformSet Set(double[][] samples) => new("synthetic", samples.Select(s => new Waveform(s, null)), 0.01, -0.02);
     private static void Near(double actual, double expected) => Assert.True(double.IsFinite(actual) && Math.Abs(actual - expected) <= Math.Max(1e-15, Math.Abs(expected) * 1e-12), $"Expected {expected:R}, got {actual:R}.");
 }
