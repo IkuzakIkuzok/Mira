@@ -5,3 +5,10 @@
 *.user
 **/TestResults/
 **/TestArtifacts/
+
+# Agent workflow: working logs (spec.md and decisions.md are kept)
+.agents/tasks/*/review.md
+.agents/tasks/*/codex-notes.md
+
+# Claude Code: personal settings
+.claude/settings.local.json
