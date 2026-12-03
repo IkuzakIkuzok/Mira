@@ -218,6 +218,8 @@ a plain click still only inspects. Overlay colors match acquisition order in
 the main plots. Uncheck **Mean** to hide the whole-file mean. Changing Block
 size or loading another file clears the selection; exclusion and Preprocess
 changes keep the selection and recompute its waveforms.
+Adding or removing blocks, or toggling **Mean**, rescales the plot automatically
+unless you have zoomed or panned; **Reset axes** or a double-click restores automatic scaling.
 
 ## Exporting CSV
 

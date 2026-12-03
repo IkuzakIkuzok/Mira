@@ -10,6 +10,135 @@ namespace Mira.UiTests;
 public sealed class TimeDomainBlockTests
 {
     [Fact]
+    public Task ViewAdjustmentTracksOnlyNavigation() => UiThread.RunAsync(() =>
+    {
+        using var host = new Form { ClientSize = new Size(800, 600) };
+        using var plot = new PlotView();
+        host.Controls.Add(plot); host.Show();
+        Assert.False(plot.IsViewAdjusted);
+        PlotSeries[] data = [new("Waveform", Color.Red, [new(1, 1), new(2, 2)])];
+        plot.SetData(data);
+        Assert.False(plot.IsViewAdjusted);
+        var area = Area(plot);
+        var x = (int)(area.Left + area.Width / 2);
+        var y = (int)(area.Top + area.Height / 2);
+        var wheel = new MouseEventArgs(MouseButtons.None, 0, x, y, 120);
+        MouseWheelInput.Send(plot, wheel, Keys.None);
+        Assert.False(plot.IsViewAdjusted);
+        var press = new MouseEventArgs(MouseButtons.Right, 1, x, y, 0);
+        MouseWheelInput.Press(plot, press, Keys.None);
+        Call(plot, "OnMouseUp", press);
+        Assert.False(plot.IsViewAdjusted);
+        MouseWheelInput.Send(plot, wheel, Keys.Control);
+        Assert.True(plot.IsViewAdjusted);
+        plot.ResetView();
+        Assert.False(plot.IsViewAdjusted);
+        MouseWheelInput.Press(plot, press, Keys.None);
+        Call(plot, "OnMouseMove", new MouseEventArgs(MouseButtons.Right, 0, x + 20, y + 10, 0));
+        Call(plot, "OnMouseUp", press);
+        Assert.True(plot.IsViewAdjusted);
+        Call(plot, "OnMouseDoubleClick", new MouseEventArgs(MouseButtons.Left, 2, x, y, 0));
+        Assert.False(plot.IsViewAdjusted);
+        MouseWheelInput.Send(plot, wheel, Keys.Control);
+        plot.SetData(data, resetView: false);
+        Assert.True(plot.IsViewAdjusted);
+        plot.SetData(data, resetView: true);
+        Assert.False(plot.IsViewAdjusted);
+        MouseWheelInput.Send(plot, wheel, Keys.Control);
+        plot.SetData(data, logarithmic: true, resetView: false);
+        Assert.False(plot.IsViewAdjusted);
+        // A valid home range can still be too small for an accepted zoom.
+        plot.SetData([new("Tiny", Color.Red, [new(1e-20, 1e-20), new(2e-20, 2e-20)])]);
+        MouseWheelInput.Send(plot, wheel, Keys.Control);
+        Assert.False(plot.IsViewAdjusted);
+        return Task.CompletedTask;
+    });
+
+    [Fact]
+    public Task SelectionRescalesUntilNavigationAndResumesAfterReset() => UiThread.RunAsync(async () =>
+    {
+        using var main = new MainForm { ShowInTaskbar = false };
+        main.Show();
+        await main.LoadFileAsync(TestEnvironment.SamplePath);
+        await MainReady(main);
+        Field<NumericUpDown>(main, "_block").Value = 1;
+        await MainReady(main);
+        Field<Button>(main, "_timeDomain").PerformClick();
+        var window = Field<TimeDomainAnalysisForm>(main, "_timeDomainWindow");
+        await Ready(window);
+        var plot = Field<PlotView>(window, "_plot");
+        var mean = Field<CheckBox>(window, "_showMean");
+        var initial = Bounds(plot);
+        var data = Field<SpectrumResult>(main, "_result").Data;
+        var block = Enumerable.Range(1, data.Count).First(n =>
+        {
+            var waveform = MeanWaveform.Create(data, Preprocessing.RemoveMean, false, n - 1, 1);
+            return waveform.Voltages.Min() < initial[2] || waveform.Voltages.Max() > initial[3];
+        });
+        void AssertHome()
+        {
+            var before = Bounds(plot);
+            plot.ResetView();
+            Assert.Equal(before, Bounds(plot));
+        }
+        var phase = Field<PlotView>(main, "_phase");
+        var point = Field<SelectionPlotData>(main, "_selectionPlotData").PhasePoints(false)
+            .Single(p => ((PhasePoint)p.Tag!).BlockIndex == block - 1);
+        Click(phase, point, Keys.Control); await Ready(window);
+        var overlay = Assert.Single(Series(window), s => !s.InLegend);
+        Assert.True(Bounds(plot)[2] <= overlay.Points.Min(p => p.Y));
+        Assert.True(Bounds(plot)[3] >= overlay.Points.Max(p => p.Y));
+        Assert.NotEqual(initial, Bounds(plot));
+        AssertHome();
+        Click(phase, point, Keys.Control); await Ready(window);
+        Assert.Equal(initial, Bounds(plot));
+        AssertHome();
+        var area = Area(plot);
+        MouseWheelInput.Send(plot, new MouseEventArgs(MouseButtons.None, 0,
+            (int)(area.Left + area.Width / 2), (int)(area.Top + area.Height / 2), 120), Keys.Control);
+        var zoomed = Bounds(plot);
+        Click(phase, point, Keys.Control); await Ready(window);
+        Assert.Equal(zoomed, Bounds(plot));
+        Click(phase, point, Keys.Control); await Ready(window);
+        Assert.Equal(zoomed, Bounds(plot));
+        mean.Checked = false;
+        Assert.Equal(zoomed, Bounds(plot));
+        mean.Checked = true;
+        Assert.Equal(zoomed, Bounds(plot));
+        Descendants(window).OfType<Button>().Single(b => b.Text == "Reset axes").PerformClick();
+        Assert.False(plot.IsViewAdjusted);
+        Click(phase, point, Keys.Control); await Ready(window);
+        AssertHome();
+        mean.Checked = false;
+        AssertHome();
+        mean.Checked = true;
+        AssertHome();
+    });
+
+    [Fact]
+    public Task MeanToggleAdoptsDifferentHomeBounds() => UiThread.RunAsync(async () =>
+    {
+        using var window = new TimeDomainAnalysisForm();
+        window.Show();
+        var data = new WaveformSet("mean bounds", [new(new double[] { -1, 1 }, null),
+            new(new double[] { -99, 99 }, null)], 0.1, 0);
+        await window.BindAsync(data, false, 1);
+        window.ToggleBlock(1); await Ready(window);
+        var plot = Field<PlotView>(window, "_plot");
+        var mean = Field<CheckBox>(window, "_showMean");
+        var withMean = Bounds(plot);
+        mean.Checked = false;
+        var withoutMean = Bounds(plot);
+        Assert.NotEqual(withMean, withoutMean);
+        plot.ResetView();
+        Assert.Equal(withoutMean, Bounds(plot));
+        mean.Checked = true;
+        Assert.Equal(withMean, Bounds(plot));
+        plot.ResetView();
+        Assert.Equal(withMean, Bounds(plot));
+    });
+
+    [Fact]
     public Task ListsClicksColorsAndBinding() => UiThread.RunAsync(async () =>
     {
         using var main = new MainForm { ShowInTaskbar = false };

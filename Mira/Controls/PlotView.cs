@@ -98,6 +98,9 @@ internal sealed class PlotView : Control
     /// <summary>Gets the last automatic equal-scale half-range in base units, including while fixed.</summary>
     internal double? AutomaticExtent => this.EqualScale ? this._automaticExtent : null;
 
+    /// <summary>Gets whether user zooming or panning has changed the view since its last reset.</summary>
+    internal bool IsViewAdjusted { get; private set; }
+
     /// <summary>Gets or sets a note drawn over the plot; the caller invalidates after changes.</summary>
     [DesignerSerializationVisibility(DesignerSerializationVisibility.Hidden)]
     internal string? Annotation { get; set; }
@@ -321,6 +324,7 @@ internal sealed class PlotView : Control
     /// <summary>Restores the automatic or fixed bounds calculated by the last <see cref="SetData"/> call.</summary>
     public void ResetView()
     {
+        this.IsViewAdjusted = false;
         SetHighlight(null, null);
         (this._xMin, this._xMax, this._yMin, this._yMax) = this._home;
         if (this._xMax <= this._xMin) this._xMax = this._xMin + 1;
@@ -796,10 +800,12 @@ internal sealed class PlotView : Control
             var width = this._xMax - this._xMin;
             var height = this._yMax - this._yMin;
             if (!IsValidXRange(this._panOrigin.X - dx, this._panOrigin.X - dx + width)) return;
+            var previous = (this._xMin, this._xMax, this._yMin, this._yMax);
             this._xMin = this._panOrigin.X - dx;
             this._xMax = this._xMin + width;
             this._yMin = this._panOrigin.Y + dy;
             this._yMax = this._yMin + height;
+            this.IsViewAdjusted |= previous != (this._xMin, this._xMax, this._yMin, this._yMax);
             Invalidate();
         }
         else if (e.Button == MouseButtons.Left && this.SelectX && this.PlotArea.Contains(e.Location))
@@ -899,6 +905,7 @@ internal sealed class PlotView : Control
         var yMax = y + (this._yMax - y) * factor;
         if (!IsValidXRange(xMin, xMax) || !double.IsFinite(yMin + yMax) || xMax - xMin < 1e-18 || yMax - yMin < 1e-18) return;
         if (e is HandledMouseEventArgs wheel) wheel.Handled = true;
+        this.IsViewAdjusted |= (this._xMin, this._xMax, this._yMin, this._yMax) != (xMin, xMax, yMin, yMax);
         (this._xMin, this._xMax, this._yMin, this._yMax) = (xMin, xMax, yMin, yMax);
         SetHighlight(null, null);
         Invalidate();

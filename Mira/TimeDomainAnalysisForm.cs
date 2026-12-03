@@ -211,7 +211,7 @@ internal sealed class TimeDomainAnalysisForm : Form
             $"Block size {this._blockSize:N0} ({TotalBlocks:N0} blocks)    Shown: {(this._selectedBlocks.Length == 0 ? "none" : Normalize(this._selectedBlocks))}" +
             (unused.Count == 0 ? "" : $"    No used acquisitions: {Normalize(unused)}");
         this._plot.EmptyText = "No acquisitions used. Change exclusion in the main window.";
-        this._plot.SetData(series, resetView: resetView);
+        this._plot.SetData(series, resetView: resetView || !this._plot.IsViewAdjusted);
     }
 
     private void CommitBlocks()
