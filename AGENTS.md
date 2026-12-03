@@ -12,7 +12,7 @@ Implementation requests are given as `.agents/tasks/<Task ID>/spec.md`.
 - **Do not touch anything in 5. Non-goals.** No unrequested refactoring, formatting, or improvements to surrounding code.
 - List each decision you make within 6. Implementation freedom under "Decisions" in your final report.
 - Implement every case in 7. Acceptance criteria as a test. Tests must fail if the behavior breaks, and must not depend on implementation internals.
-- Before finishing, run `dotnet format Mira.slnx` to format your changes (it follows `.editorconfig`), then run every command in 8. Validation and confirm they pass.
+- Before finishing, run `dotnet format Mira.slnx` to format your changes (it follows `.editorconfig`), then run every command in 8. Validation and confirm they pass. Do not run the UI tests (`Category=UI`): they open windows and read the real keyboard and mouse, and Claude runs them with the human's go-ahead.
 
 ## Git
 

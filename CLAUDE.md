@@ -19,6 +19,12 @@ Reply to the human in the language they use. Write everything committed to the r
    **Never invoke Codex before the spec is Approved.**
 4. **Delegate implementation**: Create the branch `agents/<slug>` following the Git rules in §6, then hand the spec to Codex (§4).
 5. **Validate**: Run "8. Validation" from the spec. On failure, handle it according to §2.
+   - Run format, build, and the non-UI tests without asking.
+   - **Never start the UI tests (`Category=UI`) on your own.** They open windows that take focus and read the real
+     keyboard and mouse, so the human's input makes them fail. When they are due, tell the human to keep their hands off
+     the keyboard and mouse for a generous estimate (well above the usual run time), then stop and wait for the go-ahead.
+   - As soon as the UI run ends, pass or fail, first send a one-line message that the keyboard and mouse are free again,
+     before analyzing results or writing the report.
 6. **Review**: Check the diff, the tests, and `codex-notes.md` (§3).
 7. **Fix loop**: Handle each issue according to the classification in §2. Send work back to Codex **at most 3 times**; beyond that, report to the human and stop.
    **Re-run Validation from scratch after every change, whether Claude fixed something directly or Codex re-implemented it.** Do not move on while it fails.

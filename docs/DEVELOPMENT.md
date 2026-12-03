@@ -176,9 +176,18 @@ Tests run sequentially within each assembly. Every UI case gets a fresh STA
 thread, a Windows Forms synchronization context, and a real message loop, and
 loads its own form and sample. UI tests therefore require Windows and an
 interactive desktop, and they open real windows. Wheel and modifier-key tests
-use the process keyboard state and can occasionally fail on a busy desktop;
-rerun them before investigating. Console diagnostics are captured with each
-test result; they are not pass/fail reports.
+use the process keyboard state, and test windows take focus, so keyboard or
+mouse input during a run can make them fail. Leave the keyboard and mouse alone
+while UI tests run, and rerun a failure before investigating. To run only one
+kind, filter by category:
+
+```powershell
+dotnet test Mira.slnx -c Release --filter "Category!=UI"
+dotnet test Mira.slnx -c Release --filter "Category=UI"
+```
+
+Console diagnostics are captured with each test result; they are not pass/fail
+reports.
 
 ## Benchmarks
 

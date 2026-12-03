@@ -82,7 +82,13 @@
 ```sh
 dotnet format Mira.slnx --verify-no-changes --severity info
 dotnet build Mira.slnx -c Release -warnaserror
-dotnet test Mira.slnx -c Release
+dotnet test Mira.slnx -c Release --filter "Category!=UI"
+```
+
+UI tests (run by Claude only after the human's go-ahead; see CLAUDE.md §1):
+
+```sh
+dotnet test Mira.slnx -c Release --filter "Category=UI"
 ```
 
 ## 9. Open questions
