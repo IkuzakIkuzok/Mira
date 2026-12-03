@@ -73,6 +73,10 @@ public sealed class MainFormTests
         ClippedExclusionUiTests.RunAsync(form, TestEnvironment.CreateArtifacts(), TestEnvironment.SamplePath));
 
     [Fact]
+    public Task TimeDomainAnalysisAndLifecycle() => WithSampleAsync(form =>
+        TimeDomainUiTests.RunAsync(form, TestEnvironment.CreateArtifacts()));
+
+    [Fact]
     public Task LongTermAnalysisAndLifecycle() => WithSampleAsync(form =>
         LongTermUiTests.RunAsync(form, TestEnvironment.CreateArtifacts(), TestEnvironment.SamplePath));
 

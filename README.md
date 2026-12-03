@@ -199,6 +199,16 @@ hardware trigger times, and records need not represent consecutive triggers.
 This view helps explore slow drift and transient anomalies; it does not establish
 periodicity or identify a noise source from irregular acquisition intervals.
 
+## Time-domain analysis
+
+Choose **Time-domain analysis…** to plot the equal-weight mean of the used
+acquisitions on the record time axis. Each acquisition receives the window's
+own **Preprocess** correction before averaging; no window function is applied.
+The window follows the main window's loaded file and clipped exclusion setting.
+Its Preprocess selection starts from the main window's selection when opened,
+then remains independent. Components not phase-locked to the acquisition start
+average toward zero.
+
 ## Exporting CSV
 
 Choose **Export CSV ▾**, then select the data to save:
@@ -252,7 +262,7 @@ This example lists every setting and its default color or count:
 {
   "colors": {
     "singleShotRms":     "#1F7EAA",  // spectrum RMS curve and its checkbox text; also the phase/I-Q series key color
-    "coherentAmplitude": "#DC7E2F",  // spectrum coherent curve and its checkbox text
+    "coherentAmplitude": "#DC7E2F",  // spectrum coherent curve and its checkbox text; also the time-domain mean waveform
     "longTermMean":      "#1F7EAA",  // long-term mean voltage line and normal markers
     "clippedMarker":     "#D25B1C",  // long-term Lower/Upper/Both clipped markers
     "selectionCursor":   "#CB662A",  // spectrum frequency cursor

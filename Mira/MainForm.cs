@@ -18,6 +18,7 @@ public sealed class MainForm : Form
     private readonly PlotSettings _settings;
     private readonly Icon _applicationIcon = new(typeof(MainForm), "Assets.Mira.ico");
     private readonly Button _open = new() { Text = "Open file…", AutoSize = true };
+    private readonly Button _timeDomain = new() { Text = "Time-domain analysis…", AutoSize = true, Enabled = false };
     private readonly Button _longTerm = new() { Text = "Long-term analysis…", AutoSize = true, Enabled = false };
     private readonly Button _export = new() { Text = "Export CSV ▾", AutoSize = true, Enabled = false, AccessibleName = "Export CSV", AccessibleRole = AccessibleRole.ButtonDropDown };
     private readonly ContextMenuStrip _exportMenu = new() { ShowImageMargin = false };
@@ -61,6 +62,7 @@ public sealed class MainForm : Form
     private CancellationTokenSource? _selectionOperation;
     private CancellationTokenSource? _populationOperation;
     private LongTermAnalysisForm? _longTermWindow;
+    private TimeDomainAnalysisForm? _timeDomainWindow;
     private SpectrumResult? _result;
     private (SpectrumResult Result, PlotSeries Rms, PlotSeries Coherent)? _spectrumCache;
     /// <summary>The published selection and its display data; the selection itself is not stored separately.</summary>
@@ -140,6 +142,7 @@ public sealed class MainForm : Form
             async (_, _) => await ExportAsync(exportSpectrum: true), Keys.Control | Keys.Shift | Keys.S));
         this._open.Click += async (_, _) => await OpenDialogAsync();
         this._longTerm.Click += (_, _) => OpenLongTermAnalysis();
+        this._timeDomain.Click += (_, _) => OpenTimeDomainAnalysis();
         this._cancel.Click += (_, _) => CancelUserOperations();
         this._window.SelectedIndexChanged += async (_, _) => await ReanalyzeAsync();
         this._preprocess.SelectedIndexChanged += async (_, _) => await ReanalyzeAsync();
@@ -220,7 +223,7 @@ public sealed class MainForm : Form
         fileBar.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
         fileBar.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
         fileBar.Controls.Add(this._file, 0, 0);
-        fileBar.Controls.Add(Flow(this._open, this._longTerm, this._export, this._cancel), 1, 0);
+        fileBar.Controls.Add(Flow(this._open, this._longTerm, this._timeDomain, this._export, this._cancel), 1, 0);
         root.Controls.Add(fileBar, 0, 0);
         root.Controls.Add(this._metadata, 0, 1);
         root.Controls.Add(Flow(Caption("Window"), this._window, Caption("Preprocess"), this._preprocess, this._excludeClipped, Caption("Block size"), this._block, this._unwrap, this._trajectory), 0, 2);
@@ -353,7 +356,8 @@ public sealed class MainForm : Form
 
     private AnalysisSettings CurrentSettings => new((WindowFunction)this._window.SelectedItem!, (Preprocessing)this._preprocess.SelectedItem!, this._excludeClipped.Checked);
 
-    private static string PreprocessingText(Preprocessing preprocessing) => preprocessing switch
+    /// <summary>Gets the shared user-facing baseline correction label.</summary>
+    internal static string PreprocessingText(Preprocessing preprocessing) => preprocessing switch
     {
         Preprocessing.RemoveMean => "Remove mean",
         Preprocessing.LinearDetrend => "Linear detrend",
@@ -377,6 +381,23 @@ public sealed class MainForm : Form
             this._longTermWindow = window;
             var opened = window;
             window.FormClosed += (_, _) => { if (ReferenceEquals(this._longTermWindow, opened)) this._longTermWindow = null; };
+            window.Show(this);
+        }
+        if (window.WindowState == FormWindowState.Minimized) window.WindowState = FormWindowState.Normal;
+        _ = window.BindAsync(result.Data, result.Settings.ExcludePossiblyClipped);
+        window.Activate();
+    }
+
+    /// <summary>Opens one owned modeless time-domain window, or activates the existing instance.</summary>
+    private void OpenTimeDomainAnalysis()
+    {
+        if (this._result is not { } result || this._busy) return;
+        if (this._timeDomainWindow is not { IsDisposed: false } window)
+        {
+            window = new TimeDomainAnalysisForm(this._settings, result.Settings.Preprocessing) { Icon = this.Icon };
+            this._timeDomainWindow = window;
+            var opened = window;
+            window.FormClosed += (_, _) => { if (ReferenceEquals(this._timeDomainWindow, opened)) this._timeDomainWindow = null; };
             window.Show(this);
         }
         if (window.WindowState == FormWindowState.Minimized) window.WindowState = FormWindowState.Normal;
@@ -533,6 +554,7 @@ public sealed class MainForm : Form
         this._selectionPlotData = null;
         RenderMetadata();
         _ = this._longTermWindow?.BindAsync(result.Data, result.Settings.ExcludePossiblyClipped);
+        _ = this._timeDomainWindow?.BindAsync(result.Data, result.Settings.ExcludePossiblyClipped);
         RenderSpectrum(true);
         var data = result.Data;
         var warnings = SourceWarnings.Describe(data);
@@ -556,6 +578,7 @@ public sealed class MainForm : Form
         foreach (var control in new Control[] { this._open, this._window, this._preprocess, this._excludeClipped, this._block, this._frequency, this._unwrap }) control.Enabled = !busy;
         this._export.Enabled = !busy && !updatingPopulation && this.IsSelectionCurrent;
         this._longTerm.Enabled = !busy && this._result is not null;
+        this._timeDomain.Enabled = !busy && this._result is not null;
         this._cancel.Enabled = busy || updatingPopulation;
         this._progress.Visible = busy;
         this.UseWaitCursor = busy;
@@ -862,6 +885,8 @@ public sealed class MainForm : Form
         {
             CancelUserOperations();
             this._selectionOperation?.Cancel();
+            this._timeDomainWindow?.Dispose();
+            this._timeDomainWindow = null;
             this._longTermWindow?.Dispose();
             this._longTermWindow = null;
             this._selectionTimer.Dispose();

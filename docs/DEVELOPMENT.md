@@ -31,7 +31,7 @@ are no additional GUI, plotting, or numerical packages.
   - [IO](../Mira.Core/IO/): the binary reader, loading into physical units, and CSV export.
   - [Data](../Mira.Core/Data/): the waveform model and the supplied FFT routines.
   - [Analysis](../Mira.Core/Analysis/): spectra, frequency selection, covariance,
-    long-term means, and the analysis memory estimate.
+    long-term means, mean waveforms, and the analysis memory estimate.
   - [Buffers](../Mira.Core/Buffers/): the pooled scratch-buffer helper.
 - [Mira](../Mira/): the Windows Forms application.
   - [PlotSettings](../Mira/PlotSettings.cs): immutable startup JSON settings; controls
@@ -39,7 +39,8 @@ are no additional GUI, plotting, or numerical packages.
   - [Controls](../Mira/Controls/): plotting, axis ticks, navigation, and input controls.
   - [Formatting](../Mira/Formatting/): number, unit, and tick formatting, and user-facing
     summaries and warnings.
-  - [MainForm](../Mira/MainForm.cs) and [LongTermAnalysisForm](../Mira/LongTermAnalysisForm.cs),
+  - [MainForm](../Mira/MainForm.cs), [LongTermAnalysisForm](../Mira/LongTermAnalysisForm.cs), and
+    [TimeDomainAnalysisForm](../Mira/TimeDomainAnalysisForm.cs),
     with their display caches [SelectionPlotData](../Mira/SelectionPlotData.cs) and
     [LongTermPlotData](../Mira/LongTermPlotData.cs).
   - [Assets](../Mira/Assets/): application icons; [asset notes](../Mira/Assets/README.md)
