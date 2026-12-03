@@ -34,6 +34,8 @@ are no additional GUI, plotting, or numerical packages.
     long-term means, and the analysis memory estimate.
   - [Buffers](../Mira.Core/Buffers/): the pooled scratch-buffer helper.
 - [Mira](../Mira/): the Windows Forms application.
+  - [PlotSettings](../Mira/PlotSettings.cs): immutable startup JSON settings; controls
+    receive `PlotStyle` values rather than reading settings.
   - [Controls](../Mira/Controls/): plotting, axis ticks, navigation, and input controls.
   - [Formatting](../Mira/Formatting/): number, unit, and tick formatting, and user-facing
     summaries and warnings.

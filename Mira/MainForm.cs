@@ -15,11 +15,7 @@ public sealed class MainForm : Form
 {
     private const string Title = "Mira";
     private const string NavigationHint = "Spectrum wheel: select frequency   Ctrl+Wheel: zoom   Right-drag: pan   Double-click: reset axes";
-    /// <summary>Original blocks on each side of an inspected block that hover emphasizes in both plots.</summary>
-    private const int NeighborhoodBlocks = 5;
-
-    private static readonly Color RmsColor = Color.FromArgb(31, 126, 170);
-    private static readonly Color MeanColor = Color.FromArgb(220, 126, 47);
+    private readonly PlotSettings _settings;
     private readonly Icon _applicationIcon = new(typeof(MainForm), "Assets.Mira.ico");
     private readonly Button _open = new() { Text = "Open file…", AutoSize = true };
     private readonly Button _longTerm = new() { Text = "Long-term analysis…", AutoSize = true, Enabled = false };
@@ -36,8 +32,8 @@ public sealed class MainForm : Form
     private readonly CheckBox _excludeClipped = new() { Text = "Exclude possibly clipped", AutoSize = true };
     private readonly CheckBox _covarianceEllipse = new() { Text = "Covariance ellipse", AutoSize = true, AccessibleName = "Covariance ellipse" };
     private readonly IqStatisticsView _iqStatistics = new();
-    private readonly CheckBox _rmsVisible = new() { Text = "Single-shot RMS", Checked = true, AutoSize = true, ForeColor = RmsColor };
-    private readonly CheckBox _meanVisible = new() { Text = "Coherent amplitude", Checked = true, AutoSize = true, ForeColor = MeanColor };
+    private readonly CheckBox _rmsVisible = new() { Text = "Single-shot RMS", Checked = true, AutoSize = true };
+    private readonly CheckBox _meanVisible = new() { Text = "Coherent amplitude", Checked = true, AutoSize = true };
     private readonly CheckBox _logAmplitude = new() { Text = "Log amplitude", AutoSize = true, Checked = true };
     private readonly CheckBox _logFrequency = new() { Text = "Log frequency", AutoSize = true, Checked = true };
     private readonly Label _file = new() { Dock = DockStyle.Fill, TextAlign = ContentAlignment.MiddleLeft, AutoEllipsis = true };
@@ -74,8 +70,19 @@ public sealed class MainForm : Form
 
     /// <summary>Creates the analysis workspace and optionally loads a measurement when the form is shown.</summary>
     /// <param name="initialPath">Optional binary measurement path; null starts with an empty workspace.</param>
-    public MainForm(string? initialPath = null)
+    public MainForm(string? initialPath = null) : this(initialPath, PlotSettings.Default) { }
+
+    /// <summary>Creates an analysis workspace using the shared startup settings.</summary>
+    /// <remarks>Null settings throw ArgumentNullException.</remarks>
+    internal MainForm(string? initialPath, PlotSettings settings)
     {
+        ArgumentNullException.ThrowIfNull(settings);
+        this._settings = settings;
+        this._spectrum.Style = settings.Style;
+        this._phase.Style = settings.Style;
+        this._iq.Style = settings.Style;
+        this._rmsVisible.ForeColor = settings.SingleShotRms;
+        this._meanVisible.ForeColor = settings.CoherentAmplitude;
         this._initialPath = initialPath;
         this.Text = Title;
         this.Icon = this._applicationIcon;
@@ -111,7 +118,7 @@ public sealed class MainForm : Form
         this._tips.SetToolTip(this._block, "Phase is calculated from included acquisitions within fixed original blocks. The final partial block uses its actual included count; empty blocks have no point.");
         this._tips.SetToolTip(this._excludeClipped, "Omit acquisitions containing ADC values 0 or 255 from analysis. Original data and block boundaries are retained. Possible clipping is not proof of saturation; compare both settings for selection bias.");
         this._tips.SetToolTip(this._unwrap, "Differences near 180° are ambiguous. Unwrapping restarts after a low-amplitude or empty block.");
-        this._tips.SetToolTip(this._trajectory, $"Connect I/Q points in acquisition order (Ctrl+T). Hover an I/Q point to emphasize it and up to {NeighborhoodBlocks} preceding and following points (blocks when averaging). Move away to restore the full view.");
+        this._tips.SetToolTip(this._trajectory, $"Connect I/Q points in acquisition order (Ctrl+T). Hover an I/Q point to emphasize it and up to {this._settings.HoverNeighbors} preceding and following points (blocks when averaging). Move away to restore the full view.");
         this._tips.SetToolTip(this._notes, "All acquisitions use the same frequency, time origin, window, and preprocessing. Off-bin components are affected by leakage.\nMatching frequencies alone do not guarantee phase synchronization between files.");
         this._tips.SetToolTip(this._logAmplitude, $"The log plot omits amplitudes below max({SiUnits.Format(PlotView.LogFloorMinimum, "V")}, largest visible amplitude × {PlotView.LogFloorRatio.ToString("0e0", CultureInfo.InvariantCulture)}). Numeric readouts and analysis values are unchanged.");
         this._tips.SetToolTip(this._logFrequency, "Use a logarithmic frequency axis. The 0 Hz bin and its cursor are omitted from the plot; analysis and export values are unchanged.");
@@ -267,7 +274,7 @@ public sealed class MainForm : Form
         if (this._result is not { } result || this._busy) return;
         if (this._longTermWindow is not { IsDisposed: false } window)
         {
-            window = new LongTermAnalysisForm { Icon = this.Icon };
+            window = new LongTermAnalysisForm(this._settings) { Icon = this.Icon };
             this._longTermWindow = window;
             var opened = window;
             window.FormClosed += (_, _) => { if (ReferenceEquals(this._longTermWindow, opened)) this._longTermWindow = null; };
@@ -477,7 +484,7 @@ public sealed class MainForm : Form
                 rms[i] = new(frequency, result.RmsAmplitudes[i]);
                 coherent[i] = new(frequency, result.CoherentAmplitudes[i]);
             }
-            cache = (result, new("Single-shot RMS", RmsColor, rms), new("Coherent amplitude", MeanColor, coherent));
+            cache = (result, new("Single-shot RMS", this._settings.SingleShotRms, rms), new("Coherent amplitude", this._settings.CoherentAmplitude, coherent));
             this._spectrumCache = cache;
         }
         var series = new List<PlotSeries>(2);
@@ -596,7 +603,7 @@ public sealed class MainForm : Form
         this._iq.CovarianceEllipse = plotData.CovarianceEllipse;
         this._iqStatistics.SetData(plotData.Covariance);
         this._iq.EmptyText = "No included blocks.";
-        this._iq.SetData([new PlotSeries("Order: first → last   Arrow: overall mean", RmsColor, plotData.IqPoints, this._trajectory.Checked, true, true)
+        this._iq.SetData([new PlotSeries("Order: first → last   Arrow: overall mean", this._settings.SingleShotRms, plotData.IqPoints, this._trajectory.Checked, true, true)
         {
             CanConnect = selection.TotalBlocks > selection.Points.Count ? SelectionPlotData.CanConnect : null
         }]);
@@ -614,7 +621,7 @@ public sealed class MainForm : Form
         this._point.Text = "Hover over a point to inspect its acquisition range, amplitude, phase, and recording time.";
     }
 
-    /// <summary>Returns up to <see cref="NeighborhoodBlocks"/> original blocks on either side of the inspected block, including undisplayed neighbors.</summary>
+    /// <summary>Returns up to the configured number of original blocks on either side of the inspected block, including undisplayed neighbors.</summary>
     /// <remarks>Phase elapsed-time mode omits missing times within that original range, without substituting more distant blocks.</remarks>
     private IReadOnlyList<PlotPoint> PlotNeighborhood(object tag, bool phase)
     {
@@ -622,11 +629,11 @@ public sealed class MainForm : Form
         var index = SelectionPlotData.FindPointIndex(selection.Points, point);
         if (index < 0) return [];
         var blockIndex = SelectionPlotData.BlockIndex(selection.Points, index);
-        var first = Math.Max(0, index - NeighborhoodBlocks);
-        var end = (int)Math.Min(selection.Points.Count, (long)index + NeighborhoodBlocks + 1);
+        var first = Math.Max(0, index - this._settings.HoverNeighbors);
+        var end = (int)Math.Min(selection.Points.Count, (long)index + this._settings.HoverNeighbors + 1);
         var elapsed = phase && this.UseElapsedPhaseAxis;
         return [.. Enumerable.Range(first, end - first)
-            .Where(i => Math.Abs((long)SelectionPlotData.BlockIndex(selection.Points, i) - blockIndex) <= NeighborhoodBlocks && (!elapsed || selection.Points[i].ElapsedSeconds.HasValue))
+            .Where(i => Math.Abs((long)SelectionPlotData.BlockIndex(selection.Points, i) - blockIndex) <= this._settings.HoverNeighbors && (!elapsed || selection.Points[i].ElapsedSeconds.HasValue))
             .Select(i => phase ? SelectionPlotData.PhasePlotPoint(selection.Points, i, elapsed) : SelectionPlotData.IqPoint(selection.Points, i))];
     }
 
@@ -643,7 +650,7 @@ public sealed class MainForm : Form
         this._phase.Title = omitted > 0 ? $"Phase evolution — {omitted:N0} blocks without time" : "Phase evolution";
         this._phase.EmptyText = selection.Points.Count == 0 ? "No nonempty blocks in the current analysis population." : elapsed ? "No comparable recording times for elapsed-time display." : "Open a file to display data.";
         var reliable = elapsed ? plotData.HasReliableTimedPoint : plotData.WeakCount < selection.Points.Count;
-        this._phase.SetData([new PlotSeries("Order: first → last   ×: undefined phase (at 0°)", RmsColor, plotData.PhasePoints(elapsed), false, true, true)
+        this._phase.SetData([new PlotSeries("Order: first → last   ×: undefined phase (at 0°)", this._settings.SingleShotRms, plotData.PhasePoints(elapsed), false, true, true)
         {
             CanConnect = selection.TotalBlocks > selection.Points.Count ? SelectionPlotData.CanConnect : null
         }],

@@ -10,6 +10,7 @@ namespace Mira;
 [DesignerCategory("Code")]
 internal sealed class LongTermAnalysisForm : Form
 {
+    private readonly PlotSettings _settings;
     private readonly ComboBox _mode = new() { DropDownStyle = ComboBoxStyle.DropDownList, Width = 215, AccessibleName = "Mean voltage display mode" };
     private readonly Label _file = new() { Dock = DockStyle.Fill, AutoEllipsis = true, TextAlign = ContentAlignment.MiddleLeft };
     private readonly Label _counts = new() { Dock = DockStyle.Fill, AutoEllipsis = true, TextAlign = ContentAlignment.MiddleLeft };
@@ -25,8 +26,15 @@ internal sealed class LongTermAnalysisForm : Form
     private LongTermPlotData? _plotData;
 
     /// <summary>Creates a resizable companion window; the owner supplies data without a separate file reader.</summary>
-    internal LongTermAnalysisForm()
+    internal LongTermAnalysisForm() : this(PlotSettings.Default) { }
+
+    /// <summary>Creates a companion using the shared startup plot settings.</summary>
+    /// <remarks>Null settings throw ArgumentNullException.</remarks>
+    internal LongTermAnalysisForm(PlotSettings settings)
     {
+        ArgumentNullException.ThrowIfNull(settings);
+        this._settings = settings;
+        this._plot.Style = settings.Style;
         this.Text = "Mira — Long-term analysis";
         this.ClientSize = new Size(1080, 720);
         this.MinimumSize = new Size(760, 500);
@@ -93,7 +101,7 @@ internal sealed class LongTermAnalysisForm : Form
         try
         {
             var prepared = await Task.Run(() => new LongTermPlotData(
-                LongTermAnalysis.Create(data, excludePossiblyClipped, operation.Token), operation.Token), operation.Token);
+                LongTermAnalysis.Create(data, excludePossiblyClipped, operation.Token), this._settings.ClippedMarker, operation.Token), operation.Token);
             if (this.IsDisposed || operation.IsCancellationRequested || this._operation != operation || !ReferenceEquals(this._source, data) || this._exclude != excludePossiblyClipped) return;
             this._plotData = prepared;
             RenderPlot();
@@ -131,7 +139,7 @@ internal sealed class LongTermAnalysisForm : Form
         var points = relative ? prepared.Relative : prepared.Absolute;
         var flagged = relative ? prepared.FlaggedRelative : prepared.FlaggedAbsolute;
         // Marker mode bypasses the spectrum renderer's ascending-X reduction: recording times may go backwards.
-        var meanSeries = new PlotSeries(relative ? "Mean voltage − overall mean" : "Original waveform mean", Color.FromArgb(31, 126, 170), points, true, true)
+        var meanSeries = new PlotSeries(relative ? "Mean voltage − overall mean" : "Original waveform mean", this._settings.LongTermMean, points, true, true)
         { CanConnect = LongTermPlotData.CanConnect };
         // Draw flagged markers last without changing the complete mean-voltage line or its continuity.
         this._plot.SetData([meanSeries, .. flagged]);

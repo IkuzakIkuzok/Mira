@@ -11,7 +11,8 @@ internal static class Program
         System.Globalization.CultureInfo.DefaultThreadCurrentCulture = System.Globalization.CultureInfo.GetCultureInfo("en-US");
         System.Globalization.CultureInfo.DefaultThreadCurrentUICulture = System.Globalization.CultureInfo.GetCultureInfo("en-US");
         ApplicationConfiguration.Initialize();
-        Application.Run(new MainForm(args.FirstOrDefault()));
+        var settings = PlotSettings.Load(Path.Combine(AppContext.BaseDirectory, PlotSettings.FileName));
+        Application.Run(new MainForm(args.FirstOrDefault(), settings));
     }
 }
 

@@ -2,8 +2,8 @@ using System.Drawing.Drawing2D;
 
 namespace Mira.Controls;
 
-/// <summary>A saturated acquisition-order gradient from red to violet.</summary>
-internal static class OrderPalette
+/// <summary>An immutable acquisition-order gradient with a cached color table and matching legend.</summary>
+internal sealed class OrderPalette
 {
     // Hue interpolation avoids the gray midpoint of complementary RGB colors.
     // Brightness varies to keep yellow and green visible against the white plot.
@@ -11,28 +11,74 @@ internal static class OrderPalette
     [
         (0, 0.86), (30, 0.90), (55, 0.80), (125, 0.66), (225, 0.85), (280, 0.78)
     ];
-    private static readonly Color[] Colors = CreateColors();
-    private static readonly ColorBlend LegendBlend = new()
-    {
-        Colors = Colors,
-        Positions = [.. Enumerable.Range(0, Colors.Length).Select(i => i / (float)(Colors.Length - 1))]
-    };
+    private readonly Color[] Colors;
+    private readonly ColorBlend LegendBlend;
 
-    /// <summary>Maps acquisition order to an opaque color from red through orange, yellow, green, blue, and violet.</summary>
+    /// <summary>The original acquisition-order gradient, generated without changing its rounding.</summary>
+    internal static OrderPalette Default { get; } = new(CreateColors());
+
+    private OrderPalette(Color[] colors)
+    {
+        this.Colors = colors;
+        this.LegendBlend = new()
+        {
+            Colors = colors,
+            Positions = [.. Enumerable.Range(0, colors.Length).Select(i => i / (float)(colors.Length - 1))]
+        };
+    }
+
+    /// <summary>Creates an opaque 256-entry HSV gradient through evenly spaced color stops.</summary>
+    /// <remarks>Null throws ArgumentNullException; fewer than two stops throws ArgumentException. Input colors are copied.</remarks>
+    internal static OrderPalette FromColors(IReadOnlyList<Color> stops)
+    {
+        ArgumentNullException.ThrowIfNull(stops);
+        if (stops.Count < 2) throw new ArgumentException("At least two color stops are required.", nameof(stops));
+        var hsv = stops.Select(ToHsv).ToArray();
+        var colors = new Color[256];
+        for (var i = 0; i < colors.Length; i++)
+        {
+            var position = i / (double)(colors.Length - 1) * (hsv.Length - 1);
+            var index = Math.Min((int)position, hsv.Length - 2);
+            var fraction = position - index;
+            var (hue, saturation, value) = hsv[index];
+            var (nextHue, nextSaturation, nextValue) = hsv[index + 1];
+            if (saturation == 0) hue = nextHue;
+            if (nextSaturation == 0) nextHue = hue;
+            var delta = (nextHue - hue + 360) % 360;
+            if (delta > 180) delta -= 360;
+            colors[i] = FromHsv((hue + delta * fraction + 360) % 360,
+                value + (nextValue - value) * fraction, saturation + (nextSaturation - saturation) * fraction);
+        }
+        return new(colors);
+    }
+
+    private static (double Hue, double Saturation, double Value) ToHsv(Color color)
+    {
+        var r = color.R / 255.0;
+        var g = color.G / 255.0;
+        var b = color.B / 255.0;
+        var max = Math.Max(r, Math.Max(g, b));
+        var delta = max - Math.Min(r, Math.Min(g, b));
+        var hue = delta == 0 ? 0 : max == r ? 60 * ((g - b) / delta % 6)
+            : max == g ? 60 * ((b - r) / delta + 2) : 60 * ((r - g) / delta + 4);
+        return ((hue + 360) % 360, max == 0 ? 0 : delta / max, max);
+    }
+
+    /// <summary>Maps acquisition order to an opaque color in this palette.</summary>
     /// <param name="order">Normalized order from 0 to 1; out-of-range values are clamped and NaN maps to zero.</param>
     /// <returns>The nearest color in the cached gradient.</returns>
-    public static Color GetColor(double order)
+    public Color GetColor(double order)
     {
         if (double.IsNaN(order)) order = 0;
-        var index = (int)Math.Round(Math.Clamp(order, 0, 1) * (Colors.Length - 1));
-        return Colors[index];
+        var index = (int)Math.Round(Math.Clamp(order, 0, 1) * (this.Colors.Length - 1));
+        return this.Colors[index];
     }
 
     /// <summary>Creates a horizontal legend brush matching the acquisition-order colors.</summary>
     /// <param name="bounds">Nonempty rectangle occupied by the legend.</param>
     /// <returns>A new brush that the caller must dispose.</returns>
-    public static LinearGradientBrush CreateLegendBrush(RectangleF bounds) =>
-        new(bounds, Colors[0], Colors[^1], LinearGradientMode.Horizontal) { InterpolationColors = LegendBlend };
+    public LinearGradientBrush CreateLegendBrush(RectangleF bounds) =>
+        new(bounds, this.Colors[0], this.Colors[^1], LinearGradientMode.Horizontal) { InterpolationColors = this.LegendBlend };
 
     private static Color[] CreateColors()
     {
@@ -51,9 +97,8 @@ internal static class OrderPalette
         return colors;
     }
 
-    private static Color FromHsv(double hue, double brightness)
+    private static Color FromHsv(double hue, double brightness, double saturation = 0.90)
     {
-        const double saturation = 0.90;
         var chroma = brightness * saturation;
         var secondary = chroma * (1 - Math.Abs(hue / 60 % 2 - 1));
         var offset = brightness - chroma;

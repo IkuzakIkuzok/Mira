@@ -27,10 +27,14 @@ internal sealed class LongTermPlotData
     /// <summary>Retains first/last and voltage extrema per acquisition-order bucket, preserving tags and gap identifiers.</summary>
     /// <remarks>No uniform timestamp spacing or monotonic X ordering is assumed. Both modes share tags and selected acquisitions.</remarks>
     internal LongTermPlotData(LongTermAnalysis analysis, CancellationToken cancellationToken = default)
+        : this(analysis, PlotSettings.Default.ClippedMarker, cancellationToken) { }
+
+    /// <summary>Builds immutable geometry and overlays using the supplied clipped-marker color.</summary>
+    internal LongTermPlotData(LongTermAnalysis analysis, Color clippedMarkerColor, CancellationToken cancellationToken = default)
     {
         this.Analysis = analysis;
         var indices = SelectDisplayIndices(analysis.Points, cancellationToken);
-        var geometry = CreateGeometry(analysis, indices, cancellationToken);
+        var geometry = CreateGeometry(analysis, indices, clippedMarkerColor, cancellationToken);
         this.Absolute = geometry.Absolute;
         this.Relative = geometry.Relative;
         this.FlaggedAbsolute = geometry.FlaggedAbsolute;
@@ -72,7 +76,7 @@ internal sealed class LongTermPlotData
     /// <summary>Builds both display modes and clipping overlays together, sharing tags without another full-data pass.</summary>
     private static (PlotPoint[] Absolute, PlotPoint[] Relative, IReadOnlyList<PlotSeries> FlaggedAbsolute,
         IReadOnlyList<PlotSeries> FlaggedRelative) CreateGeometry(LongTermAnalysis analysis, List<int> indices,
-        CancellationToken cancellationToken)
+        Color clippedMarkerColor, CancellationToken cancellationToken)
     {
         var source = analysis.Points;
         var absolute = new PlotPoint[indices.Count];
@@ -94,7 +98,7 @@ internal sealed class LongTermPlotData
             }
         }
         cancellationToken.ThrowIfCancellationRequested();
-        return (absolute, relative, CreateOverlays(flaggedAbsolute), CreateOverlays(flaggedRelative));
+        return (absolute, relative, CreateOverlays(flaggedAbsolute, clippedMarkerColor), CreateOverlays(flaggedRelative, clippedMarkerColor));
     }
 
     private const int ClippingGroupCount = 3;
@@ -110,8 +114,8 @@ internal sealed class LongTermPlotData
         _ => -1
     };
 
-    /// <summary>Uses one orange color and distinct shapes for the three mutually exclusive endpoint categories.</summary>
-    private static ReadOnlyCollection<PlotSeries> CreateOverlays(List<PlotPoint>?[] groups)
+    /// <summary>Uses one configured color and distinct shapes for the three mutually exclusive endpoint categories.</summary>
+    private static ReadOnlyCollection<PlotSeries> CreateOverlays(List<PlotPoint>?[] groups, Color clippedMarkerColor)
     {
         List<PlotSeries>? overlays = null;
         Add(ClippingFlags.Lower, MarkerShape.TriangleDown);
@@ -123,7 +127,7 @@ internal sealed class LongTermPlotData
         {
             var index = GetClippingGroupIndex(flags);
             if (groups[index] is not { } points) return;
-            (overlays ??= []).Add(new(ClippingSummary.CategoryName(flags), Color.FromArgb(210, 91, 28), points.AsReadOnly(), Lines: false, Markers: true)
+            (overlays ??= []).Add(new(ClippingSummary.CategoryName(flags), clippedMarkerColor, points.AsReadOnly(), Lines: false, Markers: true)
             { MarkerShape = shape });
         }
     }

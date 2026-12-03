@@ -94,9 +94,10 @@ conclusion depends on these acquisitions.
   or block. **Complex plane** shows its real (I) and imaginary (Q) components;
   the arrow represents the overall complex mean.
 - Hover over a **Phase evolution** or I/Q point to emphasize the same point and
-  up to five preceding and following points in both plots. Other points and I/Q
+  up to five preceding and following points in both plots by default (configurable
+  in the startup settings below). Other points and I/Q
   trajectories fade while the local points and path are drawn more prominently.
-  With block averaging, the neighbors are five blocks on either side. The link
+  With block averaging, the neighbors are counted as blocks on either side. The link
   works on either phase horizontal axis; points without elapsed times remain
   omitted from the elapsed-time view. Move away from the points to restore the
   full view. I/Q details appear in the details readout without a tooltip.
@@ -233,3 +234,46 @@ Nonmonotonic recording times can produce negative elapsed times.
 Components between frequency bins are affected by spectral leakage and window
 choice. Acquisition indices do not imply consecutive external trigger events,
 and equal frequencies alone do not establish phase synchronization between files.
+
+## Customizing plot colors
+
+Place an optional UTF-8 `Mira.settings.json` beside `Mira.exe`. Mira reads it once
+at startup; restart the application after editing it. A UTF-8 BOM, comments, and
+trailing commas are allowed. No settings file is written by Mira.
+
+This example lists every setting and its default color or count:
+
+```jsonc
+{
+  "colors": {
+    "singleShotRms":     "#1F7EAA",  // spectrum RMS curve and its checkbox text; also the phase/I-Q series key color
+    "coherentAmplitude": "#DC7E2F",  // spectrum coherent curve and its checkbox text
+    "longTermMean":      "#1F7EAA",  // long-term mean voltage line and normal markers
+    "clippedMarker":     "#D25B1C",  // long-term Lower/Upper/Both clipped markers
+    "selectionCursor":   "#CB662A",  // spectrum frequency cursor
+    "meanVector":        "#162E41",  // I/Q overall mean arrow
+    "covarianceEllipse": "#596876",  // 1σ ellipse stroke (its white backing halo is not configurable)
+    "hoverRing":         "#233140",  // ring around the inspected point
+    "weakPoint":         "#808080",  // crosses for low-amplitude / undefined-phase points
+    "majorGrid":         "#E1E8EF",
+    "minorGrid":         "#F2F5F8",
+    "axisBorder":        "#ADBAC5",  // plot frame and the I/Q origin circle
+    "orderGradient": ["#DB1616", "#E67E17", "#CCBD14", "#11A81D", "#1646D9", "#8B14C7"]
+  },
+  "hoverNeighbors": 5
+}
+```
+
+Omit any setting to keep its default. Colors must be exactly `#RRGGBB` (hex digits
+are case-insensitive), without spaces, alpha, or color names. `hoverNeighbors`
+is an integer from 0 to 100: zero emphasizes only the inspected block. Gradient
+stops must contain at least two valid colors; they are evenly spaced and
+interpolated in HSV along the shorter hue arc. The example gradient approximates
+the built-in palette; omit `orderGradient` to retain the exact original palette.
+
+An invalid value or `null` falls back to that entry's default. If any gradient
+stop is invalid, the entire gradient uses the built-in palette. A wrong JSON
+type (such as a numeric color or a quoted neighbor count), malformed JSON, or an
+unreadable file makes Mira ignore the whole file. Unknown keys are ignored;
+setting names are case-sensitive, and duplicate keys use the last value.
+Missing files use all defaults. Nothing is reported for invalid settings.

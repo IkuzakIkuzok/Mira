@@ -1,4 +1,4 @@
-﻿using System.Drawing.Drawing2D;
+using System.Drawing.Drawing2D;
 using System.ComponentModel;
 
 namespace Mira.Controls;
@@ -51,7 +51,16 @@ internal sealed class PlotView : Control
     internal const double LogFloorRatio = 1e-9;
 
     private static readonly Color SecondaryTextColor = Color.FromArgb(103, 119, 134);
-    private static readonly Color AxisBorderColor = Color.FromArgb(173, 186, 197);
+    private PlotStyle _style = PlotStyle.Default;
+
+    /// <summary>Gets or sets immutable plot colors.</summary>
+    /// <remarks>Null throws ArgumentNullException. The caller invalidates after changing the style.</remarks>
+    [DesignerSerializationVisibility(DesignerSerializationVisibility.Hidden)]
+    internal PlotStyle Style
+    {
+        get => this._style;
+        set => this._style = value ?? throw new ArgumentNullException(nameof(value));
+    }
 
     private IReadOnlyList<PlotSeries> _series = [];
     private double _xMin = 0, _xMax = 1, _yMin = -1, _yMax = 1;
@@ -341,7 +350,7 @@ internal sealed class PlotView : Control
             if (series.OrderColors)
             {
                 var bounds = new RectangleF(legendX, 39, sampleWidth, 7);
-                using var gradient = OrderPalette.CreateLegendBrush(bounds);
+                using var gradient = this.Style.OrderPalette.CreateLegendBrush(bounds);
                 g.FillRectangle(gradient, bounds);
             }
             else if (series.Markers && !series.Lines)
@@ -363,8 +372,8 @@ internal sealed class PlotView : Control
     /// <summary>Draws major and minor grids, tick labels, axis captions, and the plot border.</summary>
     private void DrawAxes(Graphics g, RectangleF area)
     {
-        using var grid = new Pen(Color.FromArgb(225, 232, 239));
-        using var border = new Pen(AxisBorderColor);
+        using var grid = new Pen(this.Style.MajorGrid);
+        using var border = new Pen(this.Style.AxisBorder);
         using var tickBrush = new SolidBrush(SecondaryTextColor);
         using var labelBrush = new SolidBrush(this.ForeColor);
 
@@ -382,7 +391,7 @@ internal sealed class PlotView : Control
     private void DrawMinorGrid(Graphics g, RectangleF area,
         IReadOnlyList<AxisTick> xTicks, IReadOnlyList<AxisTick> yTicks)
     {
-        using var grid = new Pen(Color.FromArgb(242, 245, 248));
+        using var grid = new Pen(this.Style.MinorGrid);
         foreach (var tick in xTicks)
         {
             var x = AxisToScreenX(tick.Position, area);
@@ -518,7 +527,7 @@ internal sealed class PlotView : Control
     {
         if (!this.ShowCovarianceEllipse || this.CovarianceEllipse.Count < 2) return;
         using var halo = new Pen(Color.White, 4f) { StartCap = LineCap.Round, EndCap = LineCap.Round };
-        using var pen = new Pen(Color.FromArgb(89, 104, 118), 1.6f) { DashStyle = DashStyle.Dash };
+        using var pen = new Pen(this.Style.CovarianceEllipse, 1.6f) { DashStyle = DashStyle.Dash };
         // Complete the white backing first so adjacent segments cannot erase the foreground stroke.
         DrawCovarianceOutline(g, area, halo);
         DrawCovarianceOutline(g, area, pen);
@@ -542,7 +551,7 @@ internal sealed class PlotView : Control
         using var pen = new Pen(SeriesColor(series.Color, style), style == SeriesStyle.Focused ? 2.6f : 1.6f);
         // Reuse native drawing resources across markers instead of creating and disposing one per point.
         using var markerBrush = series.Markers || series.Lines ? new SolidBrush(SeriesColor(series.Color, style)) : null;
-        using var weakPen = series.Markers ? new Pen(SeriesColor(Color.Gray, style), style == SeriesStyle.Focused ? 1.8f : 1.4f) : null;
+        using var weakPen = series.Markers ? new Pen(SeriesColor(this.Style.WeakPoint, style), style == SeriesStyle.Focused ? 1.8f : 1.4f) : null;
         PointF? previous = null;
         var previousOrder = 0.0;
         object? previousTag = null;
@@ -561,7 +570,7 @@ internal sealed class PlotView : Control
             var screen = ToScreen(point, area);
             if (series.Lines && previous.HasValue && !point.Weak && series.CanConnect?.Invoke(previousTag, point.Tag) != false)
             {
-                if (series.OrderColors) pen.Color = SeriesColor(OrderPalette.GetColor((previousOrder + point.Order) / 2), style);
+                if (series.OrderColors) pen.Color = SeriesColor(this.Style.OrderPalette.GetColor((previousOrder + point.Order) / 2), style);
                 g.DrawLine(pen, previous.Value, screen);
                 isolatedPoint = null;
             }
@@ -611,7 +620,7 @@ internal sealed class PlotView : Control
             return;
         }
 
-        var color = series.OrderColors ? OrderPalette.GetColor(point.Order) : series.Color;
+        var color = series.OrderColors ? this.Style.OrderPalette.GetColor(point.Order) : series.Color;
         brush.Color = SeriesColor(color, style);
         FillMarker(g, brush, screen, series.MarkerShape, radius);
     }
@@ -651,8 +660,8 @@ internal sealed class PlotView : Control
 
         var origin = ToScreen(new PlotPoint(0, 0), area);
         var end = ToScreen(new PlotPoint(vector.X, vector.Y), area);
-        using var pen = new Pen(Color.FromArgb(22, 46, 65), 2.5f) { EndCap = LineCap.ArrowAnchor };
-        using var originPen = new Pen(AxisBorderColor);
+        using var pen = new Pen(this.Style.MeanVector, 2.5f) { EndCap = LineCap.ArrowAnchor };
+        using var originPen = new Pen(this.Style.AxisBorder);
         g.DrawLine(pen, origin, end);
         g.DrawEllipse(originPen, origin.X - 3, origin.Y - 3, 6, 6);
     }
@@ -662,7 +671,7 @@ internal sealed class PlotView : Control
         if (this.CursorX is not { } cursor || !double.IsFinite(TransformX(cursor))) return;
 
         var x = AxisToScreenX(TransformX(cursor), area);
-        using var pen = new Pen(Color.FromArgb(203, 102, 42), 1.5f) { DashStyle = DashStyle.Dash };
+        using var pen = new Pen(this.Style.SelectionCursor, 1.5f) { DashStyle = DashStyle.Dash };
         g.DrawLine(pen, x, area.Top, x, area.Bottom);
     }
 
@@ -671,7 +680,7 @@ internal sealed class PlotView : Control
         if (this._highlight is not { } highlight) return;
 
         var screen = ToScreen(highlight, area);
-        using var pen = new Pen(Color.FromArgb(35, 49, 64), 2);
+        using var pen = new Pen(this.Style.HoverRing, 2);
         g.DrawEllipse(pen, screen.X - 6, screen.Y - 6, 12, 12);
     }
 
