@@ -7,6 +7,8 @@ namespace Mira.UiTests;
 /// <summary>Exercises fixed home bounds and range controls through their observable behavior.</summary>
 internal static class FixedIqRangeTests
 {
+    private static readonly string[] BoundFields = ["_xMin", "_xMax", "_yMin", "_yMax"];
+
     public static async Task RunAsync(MainForm form)
     {
         CheckPlotContract();
@@ -140,11 +142,11 @@ internal static class FixedIqRangeTests
         PlotSeries[] series = [new("Data", Color.Blue, [new(1, 2), new(-2, -1)])];
         plot.EqualScale = false;
         plot.SetData(series);
-        var before = new[] { "_xMin", "_xMax", "_yMin", "_yMax" }.Select(n => Field<double>(plot, n)).ToArray();
+        var before = BoundFields.Select(n => Field<double>(plot, n)).ToArray();
         Xunit.Assert.Null(plot.AutomaticExtent);
         plot.FixedExtent = null;
         plot.SetData(series);
-        Xunit.Assert.Equal(before, new[] { "_xMin", "_xMax", "_yMin", "_yMax" }.Select(n => Field<double>(plot, n))); // A13
+        Xunit.Assert.Equal(before, BoundFields.Select(n => Field<double>(plot, n))); // A13
         using var plain = new Bitmap(plot.Width, plot.Height);
         using var annotated = new Bitmap(plot.Width, plot.Height);
         plot.DrawToBitmap(plain, plot.ClientRectangle);

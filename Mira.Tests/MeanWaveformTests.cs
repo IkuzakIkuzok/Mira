@@ -7,6 +7,8 @@ namespace Mira.Tests;
 [Trait("Category", "Core")]
 public sealed class MeanWaveformTests
 {
+    private static readonly double[] SecondAcquisition = [1, 3];
+
     [Theory]
     [InlineData(Preprocessing.None)]
     [InlineData(Preprocessing.RemoveMean)]
@@ -28,7 +30,7 @@ public sealed class MeanWaveformTests
     public void IndependentLeastSquaresBaseline()
     {
         double[] signal = [1, -2, 4, 3, -1, 5, 2];
-        var data = Set(Enumerable.Range(0, 3).Select(n => signal.Select((s, k) => 10 * n + (n - 1) * 3 * k + s).ToArray()).ToArray());
+        var data = Set([.. Enumerable.Range(0, 3).Select(n => signal.Select((s, k) => 10 * n + (n - 1) * 3 * k + s).ToArray())]);
         var result = MeanWaveform.Create(data, Preprocessing.LinearDetrend, false, TestContext.Current.CancellationToken);
         var xMean = Enumerable.Range(0, signal.Length).Average();
         var yMean = signal.Average();
@@ -126,7 +128,7 @@ public sealed class MeanWaveformTests
     public void RangeValidationAndCancellation()
     {
         var data = Set([[double.NaN, 2], [1, 3], [double.PositiveInfinity, 4]]);
-        Assert.Equal(new double[] { 1, 3 }, MeanWaveform.Create(data, Preprocessing.None, false, 1, 1, TestContext.Current.CancellationToken).Voltages);
+        Assert.Equal(SecondAcquisition, MeanWaveform.Create(data, Preprocessing.None, false, 1, 1, TestContext.Current.CancellationToken).Voltages);
         Assert.Throws<InvalidDataException>(() => MeanWaveform.Create(data, Preprocessing.None, false, 0, 2, TestContext.Current.CancellationToken));
         Assert.Throws<InvalidDataException>(() => MeanWaveform.Create(data, Preprocessing.None, false, 1, 2, TestContext.Current.CancellationToken));
         foreach (var (first, count) in new[] { (-1, 1), (0, 0), (2, 2), (1, int.MaxValue), (int.MaxValue, 1) })

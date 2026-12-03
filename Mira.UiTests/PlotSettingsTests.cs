@@ -7,11 +7,14 @@ namespace Mira.UiTests;
 [Trait("Category", "UI")]
 public sealed class PlotSettingsTests
 {
+    private static readonly string[] DefaultColorHex =
+        ["1F7EAA", "DC7E2F", "1F7EAA", "D25B1C", "CB662A", "162E41", "596876", "233140", "808080", "E1E8EF", "F2F5F8", "ADBAC5"];
+
     [Fact]
     public void Defaults()
     {
         var d = PlotSettings.Default;
-        Assert.Equal(new[] { "1F7EAA", "DC7E2F", "1F7EAA", "D25B1C", "CB662A", "162E41", "596876", "233140", "808080", "E1E8EF", "F2F5F8", "ADBAC5" },
+        Assert.Equal(DefaultColorHex,
             Colors(d).Select(c => (c.ToArgb() & 0xffffff).ToString("X6")));
         Assert.Equal(5, d.HoverNeighbors);
         Assert.Same(OrderPalette.Default, d.Style.OrderPalette);

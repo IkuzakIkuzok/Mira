@@ -6,6 +6,8 @@ namespace Mira.UiTests;
 [Trait("Category", "UI")]
 public sealed class OrderPaletteTests
 {
+    private static readonly int[] DefaultStops = [0xdb1616, 0xe67e17, 0xccbd14, 0x11a81d, 0x1646d9, 0x8b14c7];
+
     [Fact]
     public void DefaultMatchesOriginalFormula()
     {
@@ -42,8 +44,7 @@ public sealed class OrderPaletteTests
         middle = OrderPalette.FromColors([Color.Gray, Color.Red]).GetColor(0.5);
         Assert.Equal(middle.G, middle.B);
         Assert.True(middle.R > middle.G);
-        var palette = OrderPalette.FromColors(new[] { 0xdb1616, 0xe67e17, 0xccbd14, 0x11a81d, 0x1646d9, 0x8b14c7 }
-            .Select(rgb => Color.FromArgb(unchecked((int)0xff000000) | rgb)).ToArray());
+        var palette = OrderPalette.FromColors([.. DefaultStops.Select(rgb => Color.FromArgb(unchecked((int)0xff000000) | rgb))]);
         for (var i = 0; i < 256; i++)
             Assert.All(Rgb(palette.GetColor(i / 255.0)).Zip(Rgb(OrderPalette.Default.GetColor(i / 255.0))),
                 pair => Assert.InRange(Math.Abs(pair.First - pair.Second), 0, 4));

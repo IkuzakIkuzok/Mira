@@ -9,6 +9,9 @@ namespace Mira.UiTests;
 [Trait("Category", "UI")]
 public sealed class PlotSettingsUiTests
 {
+    private static readonly string[] MainPlots = ["_spectrum", "_phase", "_iq"];
+    private static readonly string[] LinkedPlots = ["_phase", "_iq"];
+
     [Theory]
     [InlineData("SelectionCursor")]
     [InlineData("MeanVector")]
@@ -57,16 +60,16 @@ public sealed class PlotSettingsUiTests
         main.Show();
         await main.LoadFileAsync(TestEnvironment.SamplePath);
         await Until(() => Field<Button>(main, "_export").Enabled);
-        foreach (var name in new[] { "_spectrum", "_phase", "_iq" }) Assert.Same(settings.Style, Field<PlotView>(main, name).Style);
+        foreach (var name in MainPlots) Assert.Same(settings.Style, Field<PlotView>(main, name).Style);
         Assert.Equal(settings.SingleShotRms, Field<CheckBox>(main, "_rmsVisible").ForeColor);
         Assert.Equal(settings.CoherentAmplitude, Field<CheckBox>(main, "_meanVisible").ForeColor);
-        Assert.Equal(new[] { settings.SingleShotRms, settings.CoherentAmplitude }, Series(Field<PlotView>(main, "_spectrum")).Select(s => s.Color));
+        Assert.Equal([settings.SingleShotRms, settings.CoherentAmplitude], Series(Field<PlotView>(main, "_spectrum")).Select(s => s.Color));
         Assert.Contains($"up to {neighbors} preceding and following points", Field<ToolTip>(main, "_tips").GetToolTip(Field<CheckBox>(main, "_trajectory")));
         Field<NumericUpDown>(main, "_block").Value = 10;
         await Until(() => Field<SelectionPlotData>(main, "_selectionPlotData").Selection.BlockSize == 10 && Field<Button>(main, "_export").Enabled);
         var selection = Field<SelectionPlotData>(main, "_selectionPlotData").Selection;
         Assert.True(selection.Points.Count >= 12);
-        foreach (var name in new[] { "_phase", "_iq" })
+        foreach (var name in LinkedPlots)
         {
             var plot = Field<PlotView>(main, name);
             var center = selection.Points.Count / 2;
@@ -77,7 +80,7 @@ public sealed class PlotSettingsUiTests
             var inspected = Field<PlotPoint?>(plot, "_highlight")!.Value.Tag;
             center = selection.Points.ToList().FindIndex(p => ReferenceEquals(p, inspected));
             Assert.InRange(center, neighbors, selection.Points.Count - neighbors - 1);
-            foreach (var linked in new[] { "_phase", "_iq" })
+            foreach (var linked in LinkedPlots)
                 Assert.Equal(selection.Points.Skip(center - neighbors).Take(neighbors * 2 + 1).Cast<object>(),
                     Field<IReadOnlyList<PlotPoint>>(Field<PlotView>(main, linked), "_highlightNeighborhood").Select(p => p.Tag));
         }

@@ -219,7 +219,7 @@ public sealed class NumericalTests
         var single = Signal(1, 3, (n, _) => n);
         True(single.SampleCount == 1 && single.GetMeanVoltages(TestContext.Current.CancellationToken)[2] == 2 && single.Duration == 0.001);
         Throws<InvalidDataException>(() => Analyze(single));
-        Throws<InvalidDataException>(() => new WaveformSet("empty", [new(Array.Empty<double>(), null)], 0.1, 0));
+        Throws<InvalidDataException>(() => _ = new WaveformSet("empty", [new(Array.Empty<double>(), null)], 0.1, 0));
         Throws<InvalidDataException>(() => Signal(8, 1, (_, _) => 1, dt: 0));
         Throws<InvalidDataException>(() => Analyze(Signal(8, 1, (_, _) => double.NaN)));
         Throws<InvalidDataException>(() => _ = new WaveformSet("bad", [new(new double[8], null), new(new double[9], null)], 0.1, 0));

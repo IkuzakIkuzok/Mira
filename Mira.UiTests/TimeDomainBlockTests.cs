@@ -9,6 +9,9 @@ namespace Mira.UiTests;
 [Trait("Category", "UI")]
 public sealed class TimeDomainBlockTests
 {
+    private static readonly string[] BoundFields = ["_xMin", "_xMax", "_yMin", "_yMax"];
+    private static readonly double[] ReplacementTimes = [5.0, 5.2, 5.4, 5.6];
+
     [Fact]
     public Task ClearRemovesOverlaysAndDiscardsText() => UiThread.RunAsync(async () =>
     {
@@ -396,7 +399,7 @@ public sealed class TimeDomainBlockTests
         }
         Field<NumericUpDown>(main, "_block").Value = 1;
         await MainReady(main); await Ready(window);
-        var single = Field<SelectionPlotData>(main, "_selectionPlotData").PhasePoints(false).First();
+        var single = Field<SelectionPlotData>(main, "_selectionPlotData").PhasePoints(false)[0];
         Click(phase, single, Keys.None);
         Assert.StartsWith("Acquisitions ", Field<Label>(main, "_point").Text);
         Commit(window, "1"); await Ready(window);
@@ -475,7 +478,7 @@ public sealed class TimeDomainBlockTests
         var mean = Assert.Single(Series(window));
         var expected = MeanWaveform.Create(replacement, Preprocessing.RemoveMean, false);
         Assert.Equal(expected.Voltages, mean.Points.Select(p => p.Y));
-        Assert.Equal(new[] { 5.0, 5.2, 5.4, 5.6 }, mean.Points.Select(p => p.X));
+        Assert.Equal(ReplacementTimes, mean.Points.Select(p => p.X));
         await DuringPreparation(() => Commit(window, "1"), false);
         await DuringPreparation(() => _ = window.BindAsync(replacement, true, 1), true);
         await DuringPreparation(() => Field<ComboBox>(window, "_preprocess").SelectedItem = Preprocessing.None, true);
@@ -572,7 +575,7 @@ public sealed class TimeDomainBlockTests
         MouseWheelInput.Press(plot, new MouseEventArgs(button, 1, (int)Math.Round(screen.X), (int)Math.Round(screen.Y), 0), modifiers);
     }
     private static RectangleF Area(PlotView plot) => (RectangleF)typeof(PlotView).GetProperty("PlotArea", BindingFlags.Instance | BindingFlags.NonPublic)!.GetValue(plot)!;
-    private static double[] Bounds(PlotView plot) => new[] { "_xMin", "_xMax", "_yMin", "_yMax" }.Select(n => Field<double>(plot, n)).ToArray();
+    private static double[] Bounds(PlotView plot) => [.. BoundFields.Select(n => Field<double>(plot, n))];
     private static IEnumerable<Control> Descendants(Control parent) => parent.Controls.Cast<Control>().SelectMany(c => new[] { c }.Concat(Descendants(c)));
     private static IReadOnlyList<PlotSeries> Series(TimeDomainAnalysisForm window) => Field<IReadOnlyList<PlotSeries>>(Field<PlotView>(window, "_plot"), "_series");
     private static Task Ready(TimeDomainAnalysisForm window) => Until(() => Field<Label>(window, "_counts").Text.StartsWith("Total "));

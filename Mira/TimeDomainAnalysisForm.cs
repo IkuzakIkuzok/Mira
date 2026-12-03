@@ -10,7 +10,7 @@ namespace Mira;
 
 /// <summary>Modeless mean-waveform inspection with independent baseline correction.</summary>
 [DesignerCategory("Code")]
-internal sealed class TimeDomainAnalysisForm : Form
+internal sealed partial class TimeDomainAnalysisForm : Form
 {
     private readonly PlotSettings _settings;
     private readonly ComboBox _preprocess = new() { DropDownStyle = ComboBoxStyle.DropDownList, Width = 180, AccessibleName = "Preprocess", FormattingEnabled = true };
@@ -110,7 +110,7 @@ internal sealed class TimeDomainAnalysisForm : Form
     /// <remarks>UI-thread only. Each replacement cancels prior work; operation identity rejects stale A-B-A completions.</remarks>
     internal Task BindAsync(WaveformSet data, bool excludePossiblyClipped, int blockSize)
     {
-        if (blockSize < 1) throw new ArgumentOutOfRangeException(nameof(blockSize));
+        ArgumentOutOfRangeException.ThrowIfLessThan(blockSize, 1);
         if (this.IsDisposed) return Task.CompletedTask;
         var preprocessing = (Preprocessing)this._preprocess.SelectedItem!;
         var sameData = ReferenceEquals(this._source, data);
@@ -155,7 +155,7 @@ internal sealed class TimeDomainAnalysisForm : Form
         this._counts.Text = "Preparing mean waveform…";
         try
         {
-            var prepared = await Task.Run(() =>
+            var (preparedMean, preparedBlocks) = await Task.Run(() =>
             {
                 PreparedWaveform Prepare(MeanWaveform analysis)
                 {
@@ -177,9 +177,9 @@ internal sealed class TimeDomainAnalysisForm : Form
                 return (Mean: mean, Blocks: overlays);
             }, operation.Token);
             if (this.IsDisposed || operation.IsCancellationRequested || this._operation != operation) return;
-            this._preparedMean = prepared.Mean;
-            this._meanWaveform = prepared.Mean.Analysis;
-            this._preparedBlocks = prepared.Blocks;
+            this._preparedMean = preparedMean;
+            this._meanWaveform = preparedMean.Analysis;
+            this._preparedBlocks = preparedBlocks;
             Publish(this._resetPending);
             this._resetPending = false;
         }
@@ -206,14 +206,14 @@ internal sealed class TimeDomainAnalysisForm : Form
         {
             var number = block.Analysis.FirstAcquisition / this._blockSize + 1;
             if (block.Analysis.UsedCount == 0) { unused.Add(number); continue; }
-            var order = (number - 1) / (double)Math.Max(1, TotalBlocks - 1);
+            var order = (number - 1) / (double)Math.Max(1, this.TotalBlocks - 1);
             series.Add(new PlotSeries($"Block {number:N0}", this._settings.Style.OrderPalette.GetColor(order), block.Points) { InLegend = false });
         }
         if (this._selectedBlocks.Length > 0)
             series.Add(new PlotSeries("Selected blocks (color: acquisition order)", Color.Empty, [], OrderColors: true));
         this._counts.Text = $"Total {data.Count:N0} / {ClippingSummary.Format(data)} / Used {mean.Analysis.UsedCount:N0}    Exclusion {(this._exclude ? "ON" : "OFF")}\n" +
             $"Samples {data.SampleCount:N0}    Δt = {SiUnits.Format(data.SampleInterval, "s")}    Time axis [{SiUnits.Format(data.TimeOrigin, "s")}, {SiUnits.Format(data.LastSampleTime, "s")}]\n" +
-            $"Block size {this._blockSize:N0} ({TotalBlocks:N0} blocks)    Shown: {(this._selectedBlocks.Length == 0 ? "none" : Normalize(this._selectedBlocks))}" +
+            $"Block size {this._blockSize:N0} ({this.TotalBlocks:N0} blocks)    Shown: {(this._selectedBlocks.Length == 0 ? "none" : Normalize(this._selectedBlocks))}" +
             (unused.Count == 0 ? "" : $"    No used acquisitions: {Normalize(unused)}");
         this._plot.EmptyText = "No acquisitions used. Change exclusion in the main window.";
         this._plot.SetData(series, resetView: resetView || !this._plot.IsViewAdjusted);
@@ -223,14 +223,14 @@ internal sealed class TimeDomainAnalysisForm : Form
     {
         if (this._source is null) { this._blocksError.Text = "Open a measurement first"; return; }
         var selected = new SortedSet<int>();
-        foreach (var token in Regex.Split(this._blocks.Text, @"[,\s]+").Where(t => t.Length > 0))
+        foreach (var token in BlockSeparator().Split(this._blocks.Text).Where(t => t.Length > 0))
         {
-            var match = Regex.Match(token, @"^([0-9]+)(?:[-–]([0-9]+))?$");
+            var match = BlockToken().Match(token);
             if (!match.Success || !int.TryParse(match.Groups[1].Value, NumberStyles.None, CultureInfo.InvariantCulture, out var first) || first < 1 ||
                 !int.TryParse(match.Groups[2].Success ? match.Groups[2].Value : match.Groups[1].Value, NumberStyles.None, CultureInfo.InvariantCulture, out var last) || last < first)
             { this._blocksError.Text = $"Invalid: {token}"; return; }
-            if (first > TotalBlocks || last > TotalBlocks)
-            { this._blocksError.Text = $"Block {(first > TotalBlocks ? first : last):N0} exceeds {TotalBlocks:N0} blocks"; return; }
+            if (first > this.TotalBlocks || last > this.TotalBlocks)
+            { this._blocksError.Text = $"Block {(first > this.TotalBlocks ? first : last):N0} exceeds {this.TotalBlocks:N0} blocks"; return; }
             for (var n = first; ; n++)
             {
                 selected.Add(n);
@@ -238,19 +238,19 @@ internal sealed class TimeDomainAnalysisForm : Form
                 if (n == last) break;
             }
         }
-        SetBlocks(selected.ToArray());
+        SetBlocks([.. selected]);
     }
 
     internal void ToggleBlock(int block)
     {
-        if (this._source is null || block < 1 || block > TotalBlocks) return;
+        if (this._source is null || block < 1 || block > this.TotalBlocks) return;
         var selected = new SortedSet<int>(this._selectedBlocks);
         if (!selected.Remove(block))
         {
             if (selected.Count == MaxSelectedBlocks) { this._blocksError.Text = "At most 20 blocks"; return; }
             selected.Add(block);
         }
-        SetBlocks(selected.ToArray());
+        SetBlocks([.. selected]);
     }
 
     private void SetBlocks(int[] blocks)
@@ -279,6 +279,14 @@ internal sealed class TimeDomainAnalysisForm : Form
         }
         return string.Join(", ", parts);
     }
+
+    /// <summary>Separators between block-list tokens: commas and/or whitespace.</summary>
+    [GeneratedRegex(@"[,\s]+")]
+    private static partial Regex BlockSeparator();
+
+    /// <summary>One block-list token: a number or an inclusive range joined by a hyphen or en dash.</summary>
+    [GeneratedRegex(@"^([0-9]+)(?:[-–]([0-9]+))?$")]
+    private static partial Regex BlockToken();
 
     /// <inheritdoc/>
     protected override void Dispose(bool disposing)
