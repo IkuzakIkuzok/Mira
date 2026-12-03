@@ -202,7 +202,7 @@ selection's `BlockSize > 1`, e.g. `"Block 5: Acquisitions 401–500 …"`. With 
 | A3 | Non-finite sample outside the range / inside an included acquisition in range | no exception / `InvalidDataException` | 3.2 | Automated |
 | A4 | first −1; count 0; first+count > N | `ArgumentOutOfRangeException` each | 3.1 | Automated |
 | A5 | Whole-file `Create` | `FirstAcquisition` 0, `AcquisitionCount` N, results identical to before (existing tests) | 3.1 | Automated |
-| A6 | Window bound with B = 100 on the sample; type `"12 3-5 1 4"`, commit | text `"1, 3-5, 12"`; 5 block series + legend series; each block series' points equal `MeanWaveform.Create(data, pre, exclude, (b−1)·100, min(100, N−(b−1)·100))` | R1–R3 | Automated |
+| A6 | Window bound with B = 50 on the sample (1,000 acquisitions → 20 blocks); type `"12 3-5 1 4"`, commit | text `"1, 3-5, 12"`; 5 block series + legend series; each block series' points equal `MeanWaveform.Create(data, pre, exclude, (b−1)·50, min(50, N−(b−1)·50))` | R1–R3 | Automated |
 | A7 | Block series colors | equal `PlotStyle.Default.OrderPalette.GetColor((b−1)/(total−1))`, and equal to the main window phase point's color for that block (compare `PlotPoint.Order` from `SelectionPlotData`) | R4 | Automated |
 | A8 | Errors: `"3-x"`, `"0"`, block above total, 21 blocks, before binding | `_blocksError` messages per 3.4; previous selection unchanged | R3 | Automated |
 | A9 | Ctrl+left press on a phase point, then on an I/Q point of the same block (OnMouseDown with Control held via keyboard state, as `MouseWheelInput` does) | block added, then removed; text updated | R3 | Automated |
