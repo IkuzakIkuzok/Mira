@@ -3,3 +3,5 @@
 - [Codex] Added `PlotAreaZoomTests` through existing UI test entry points.
 - Claude: a canceled area zoom whose release happens outside the plot clears the await-release flag on the next move without the left button, so hover resumes.
 - Claude: TimeDomainBlockTests now expects a Shift+click on a Phase-evolution marker to start an area zoom (no inspection, no toggle), as 3.2 specifies.
+- [Codex] Round 2: the preview and the release share one bounds calculation, so the rubber band always shows the anchored square that will be applied.
+- [Codex] Round 2: the test helper computes the anchored-square expectation independently from the start pixel and the drag direction.
