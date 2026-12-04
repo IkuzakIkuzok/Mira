@@ -130,15 +130,9 @@ public sealed class WaveformSet
         {
             if (waveform.Samples.Length != this.SampleCount)
                 throw new InvalidDataException("Waveform lengths differ between acquisitions.");
-            if (waveform.ClippingFlags == ClippingFlags.None) continue;
-            this.FlaggedCount++;
-            switch (waveform.ClippingFlags)
-            {
-                case ClippingFlags.Lower: this.LowerOnlyFlaggedCount++; break;
-                case ClippingFlags.Upper: this.UpperOnlyFlaggedCount++; break;
-                case ClippingFlags.Lower | ClippingFlags.Upper: this.BothFlaggedCount++; break;
-            }
         }
+        (this.FlaggedCount, this.LowerOnlyFlaggedCount, this.UpperOnlyFlaggedCount, this.BothFlaggedCount) =
+            CountClippingFlags(this.Waveforms);
         this.SampleInterval = sampleInterval;
         this.TimeOrigin = timeOrigin;
         var times = this.Waveforms.Where(w => w.RecordedAt.HasValue).Select(w => w.RecordedAt!.Value).ToArray();
@@ -146,13 +140,40 @@ public sealed class WaveformSet
         this.LastRecordedAt = times.Length == 0 ? null : times.Max();
         var origin = this.Waveforms[0].RecordedAt;
         this.ElapsedSeconds = Array.AsReadOnly(this.Waveforms.Select(w => RelativeSeconds(w.RecordedAt, origin)).ToArray());
+        this.HasNonmonotonicTimes = HasDecrease(this.ElapsedSeconds);
+    }
+
+    /// <summary>Counts flagged acquisitions; categories match exact flag values, so an undefined non-zero value
+    /// counts only toward the total.</summary>
+    private static (int Flagged, int LowerOnly, int UpperOnly, int Both) CountClippingFlags(IReadOnlyList<Waveform> waveforms)
+    {
+        int flagged = 0, lowerOnly = 0, upperOnly = 0, both = 0;
+        foreach (var waveform in waveforms)
+        {
+            if (waveform.ClippingFlags == ClippingFlags.None) continue;
+            flagged++;
+            switch (waveform.ClippingFlags)
+            {
+                case ClippingFlags.Lower: lowerOnly++; break;
+                case ClippingFlags.Upper: upperOnly++; break;
+                case ClippingFlags.Lower | ClippingFlags.Upper: both++; break;
+            }
+        }
+        return (flagged, lowerOnly, upperOnly, both);
+    }
+
+    /// <summary>Returns whether an available time is earlier than the previous available one; missing times are
+    /// skipped and equal times are not a decrease.</summary>
+    private static bool HasDecrease(IReadOnlyList<double?> times)
+    {
         double? previous = null;
-        foreach (var elapsed in this.ElapsedSeconds)
+        foreach (var elapsed in times)
         {
             if (elapsed is not { } time) continue;
-            if (previous is { } last && time < last) { this.HasNonmonotonicTimes = true; break; }
+            if (previous is { } last && time < last) return true;
             previous = time;
         }
+        return false;
     }
 
     /// <summary>Checks this type's time-axis invariants, independently of any analysis.</summary>
