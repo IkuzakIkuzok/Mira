@@ -3,14 +3,12 @@ using Mira.Core.Analysis;
 using Mira.Core.Data;
 using Mira.Formatting;
 using System.ComponentModel;
-using System.Globalization;
-using System.Text.RegularExpressions;
 
 namespace Mira;
 
 /// <summary>Modeless mean-waveform inspection with independent baseline correction.</summary>
 [DesignerCategory("Code")]
-internal sealed partial class TimeDomainAnalysisForm : Form
+internal sealed class TimeDomainAnalysisForm : Form
 {
     private readonly PlotSettings _settings;
     private readonly ComboBox _preprocess = new() { DropDownStyle = ComboBoxStyle.DropDownList, Width = 180, AccessibleName = "Preprocess", FormattingEnabled = true };
@@ -145,37 +143,11 @@ internal sealed partial class TimeDomainAnalysisForm : Form
         var blockSize = this._blockSize;
         var blocks = this._selectedBlocks;
         var cachedMean = this._preparedMean;
-        if (cachedMean is null)
-        {
-            this._meanWaveform = null;
-            this._preparedBlocks = [];
-            this._plot.EmptyText = "Preparing mean waveform…";
-            this._plot.SetData([]);
-        }
-        this._counts.Text = "Preparing mean waveform…";
+        ShowPreparing(clearPlot: cachedMean is null);
         try
         {
-            var (preparedMean, preparedBlocks) = await Task.Run(() =>
-            {
-                PreparedWaveform Prepare(MeanWaveform analysis)
-                {
-                    var points = new PlotPoint[analysis.Voltages.Count];
-                    for (var k = 0; k < points.Length; k++)
-                    {
-                        if ((k & 4095) == 0) operation.Token.ThrowIfCancellationRequested();
-                        points[k] = new PlotPoint(data.TimeOrigin + k * data.SampleInterval, analysis.Voltages[k]);
-                    }
-                    return new PreparedWaveform(analysis, Array.AsReadOnly(points));
-                }
-                var mean = cachedMean ?? Prepare(MeanWaveform.Create(data, preprocessing, exclude, operation.Token));
-                var overlays = blocks.Select(block =>
-                {
-                    var first = (block - 1) * blockSize;
-                    return Prepare(MeanWaveform.Create(data, preprocessing, exclude, first, Math.Min(blockSize, data.Count - first), operation.Token));
-                }).ToArray();
-                operation.Token.ThrowIfCancellationRequested();
-                return (Mean: mean, Blocks: overlays);
-            }, operation.Token);
+            var (preparedMean, preparedBlocks) = await Task.Run(
+                () => PrepareWaveforms(data, preprocessing, exclude, blockSize, blocks, cachedMean, operation.Token), operation.Token);
             if (this.IsDisposed || operation.IsCancellationRequested || this._operation != operation) return;
             this._preparedMean = preparedMean;
             this._meanWaveform = preparedMean.Analysis;
@@ -186,14 +158,56 @@ internal sealed partial class TimeDomainAnalysisForm : Form
         catch (OperationCanceledException) { }
         catch (OutOfMemoryException)
         {
-            if (!this.IsDisposed && this._operation == operation)
-            {
-                this._plot.EmptyText = "Mean-waveform data unavailable.";
-                this._plot.SetData([]);
-                this._counts.Text = "Insufficient memory to prepare time-domain data. Close and reopen this window to retry.";
-            }
+            if (!this.IsDisposed && this._operation == operation) ShowOutOfMemory();
         }
         finally { if (this._operation == operation) this._operation = null; }
+    }
+
+    /// <summary>Shows the preparing state; without a reusable mean, drops stale results and clears the plot.</summary>
+    private void ShowPreparing(bool clearPlot)
+    {
+        if (clearPlot)
+        {
+            this._meanWaveform = null;
+            this._preparedBlocks = [];
+            this._plot.EmptyText = "Preparing mean waveform…";
+            this._plot.SetData([]);
+        }
+        this._counts.Text = "Preparing mean waveform…";
+    }
+
+    private void ShowOutOfMemory()
+    {
+        this._plot.EmptyText = "Mean-waveform data unavailable.";
+        this._plot.SetData([]);
+        this._counts.Text = "Insufficient memory to prepare time-domain data. Close and reopen this window to retry.";
+    }
+
+    /// <summary>Worker: computes the mean (unless cached) and the selected blocks' waveforms with plot points.</summary>
+    private static (PreparedWaveform Mean, PreparedWaveform[] Blocks) PrepareWaveforms(WaveformSet data, Preprocessing preprocessing,
+        bool exclude, int blockSize, int[] blocks, PreparedWaveform? cachedMean, CancellationToken cancellationToken)
+    {
+        var mean = cachedMean ?? ToPrepared(data, MeanWaveform.Create(data, preprocessing, exclude, cancellationToken), cancellationToken);
+        var overlays = blocks.Select(block =>
+        {
+            var first = (block - 1) * blockSize;
+            var analysis = MeanWaveform.Create(data, preprocessing, exclude, first, Math.Min(blockSize, data.Count - first), cancellationToken);
+            return ToPrepared(data, analysis, cancellationToken);
+        }).ToArray();
+        cancellationToken.ThrowIfCancellationRequested();
+        return (mean, overlays);
+    }
+
+    /// <summary>Pairs a waveform with its points on the common time axis, checking cancellation every 4,096 points.</summary>
+    private static PreparedWaveform ToPrepared(WaveformSet data, MeanWaveform analysis, CancellationToken cancellationToken)
+    {
+        var points = new PlotPoint[analysis.Voltages.Count];
+        for (var k = 0; k < points.Length; k++)
+        {
+            if ((k & 4095) == 0) cancellationToken.ThrowIfCancellationRequested();
+            points[k] = new PlotPoint(data.TimeOrigin + k * data.SampleInterval, analysis.Voltages[k]);
+        }
+        return new PreparedWaveform(analysis, Array.AsReadOnly(points));
     }
 
     private void Publish(bool resetView)
@@ -214,8 +228,8 @@ internal sealed partial class TimeDomainAnalysisForm : Form
         if (this._showMean.Checked) series.Add(new PlotSeries("Mean of used acquisitions", this._settings.CoherentAmplitude, mean.Points));
         this._counts.Text = $"Total {data.Count:N0} / {ClippingSummary.Format(data)} / Used {mean.Analysis.UsedCount:N0}    Exclusion {(this._exclude ? "ON" : "OFF")}\n" +
             $"Samples {data.SampleCount:N0}    Δt = {SiUnits.Format(data.SampleInterval, "s")}    Time axis [{SiUnits.Format(data.TimeOrigin, "s")}, {SiUnits.Format(data.LastSampleTime, "s")}]\n" +
-            $"Block size {this._blockSize:N0} ({this.TotalBlocks:N0} blocks)    Shown: {(this._selectedBlocks.Length == 0 ? "none" : Normalize(this._selectedBlocks))}" +
-            (unused.Count == 0 ? "" : $"    No used acquisitions: {Normalize(unused)}");
+            $"Block size {this._blockSize:N0} ({this.TotalBlocks:N0} blocks)    Shown: {(this._selectedBlocks.Length == 0 ? "none" : BlockList.Format(this._selectedBlocks))}" +
+            (unused.Count == 0 ? "" : $"    No used acquisitions: {BlockList.Format(unused)}");
         this._plot.EmptyText = "No acquisitions used. Change exclusion in the main window.";
         this._plot.SetData(series, resetView: resetView || !this._plot.IsViewAdjusted);
     }
@@ -223,23 +237,8 @@ internal sealed partial class TimeDomainAnalysisForm : Form
     private void CommitBlocks()
     {
         if (this._source is null) { this._blocksError.Text = "Open a measurement first"; return; }
-        var selected = new SortedSet<int>();
-        foreach (var token in BlockSeparator().Split(this._blocks.Text).Where(t => t.Length > 0))
-        {
-            var match = BlockToken().Match(token);
-            if (!match.Success || !int.TryParse(match.Groups[1].Value, NumberStyles.None, CultureInfo.InvariantCulture, out var first) || first < 1 ||
-                !int.TryParse(match.Groups[2].Success ? match.Groups[2].Value : match.Groups[1].Value, NumberStyles.None, CultureInfo.InvariantCulture, out var last) || last < first)
-            { this._blocksError.Text = $"Invalid: {token}"; return; }
-            if (first > this.TotalBlocks || last > this.TotalBlocks)
-            { this._blocksError.Text = $"Block {(first > this.TotalBlocks ? first : last):N0} exceeds {this.TotalBlocks:N0} blocks"; return; }
-            for (var n = first; ; n++)
-            {
-                selected.Add(n);
-                if (selected.Count > MaxSelectedBlocks) { this._blocksError.Text = "At most 20 blocks"; return; }
-                if (n == last) break;
-            }
-        }
-        SetBlocks([.. selected]);
+        if (BlockList.TryParse(this._blocks.Text, this.TotalBlocks, MaxSelectedBlocks, out var blocks, out var error)) SetBlocks(blocks);
+        else this._blocksError.Text = error;
     }
 
     internal void ToggleBlock(int block)
@@ -256,38 +255,12 @@ internal sealed partial class TimeDomainAnalysisForm : Form
 
     private void SetBlocks(int[] blocks)
     {
-        this._blocks.Text = Normalize(blocks);
+        this._blocks.Text = BlockList.Format(blocks);
         this._blocksError.Text = "";
         if (this._selectedBlocks.SequenceEqual(blocks)) return;
         this._selectedBlocks = blocks;
         _ = PrepareAsync(false);
     }
-
-    private static string Normalize(IEnumerable<int> blocks)
-    {
-        var numbers = blocks.ToArray();
-        var parts = new List<string>();
-        for (var i = 0; i < numbers.Length; i++)
-        {
-            var end = i;
-            while (end + 1 < numbers.Length && numbers[end + 1] == numbers[end] + 1) end++;
-            if (end - i >= 2)
-            {
-                parts.Add($"{numbers[i]}-{numbers[end]}");
-                i = end;
-            }
-            else parts.Add(numbers[i].ToString(CultureInfo.InvariantCulture));
-        }
-        return string.Join(", ", parts);
-    }
-
-    /// <summary>Separators between block-list tokens: commas and/or whitespace.</summary>
-    [GeneratedRegex(@"[,\s]+")]
-    private static partial Regex BlockSeparator();
-
-    /// <summary>One block-list token: a number or an inclusive range joined by a hyphen or en dash.</summary>
-    [GeneratedRegex(@"^([0-9]+)(?:[-–]([0-9]+))?$")]
-    private static partial Regex BlockToken();
 
     /// <inheritdoc/>
     protected override void Dispose(bool disposing)
