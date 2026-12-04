@@ -247,78 +247,101 @@ internal sealed class PlotView : Control
         this._logX = logarithmicX;
         this._logY = logarithmic;
         SetHighlight(null, null);
-        var (xMin, xMax, yMin, yMax) = GetDataBounds();
+        var bounds = GetDataBounds();
         if (this.EqualScale)
         {
-            var extent = Math.Max(1e-9, Math.Max(Math.Max(Math.Abs(xMin), Math.Abs(xMax)), Math.Max(Math.Abs(yMin), Math.Abs(yMax)))) * 1.15;
-            if (this.Vector is { } vector) extent = Math.Max(extent, 1.15 * Math.Max(Math.Abs(vector.X), Math.Abs(vector.Y)));
-            // Include the cached outline in home bounds regardless of visibility so toggling never changes the view.
-            foreach (var point in this.CovarianceEllipse)
-                extent = Math.Max(extent, 1.15 * Math.Max(Math.Abs(point.X), Math.Abs(point.Y)));
-            this._automaticExtent = extent;
-            extent = this.FixedExtent ?? extent;
-            xMin = yMin = -extent;
-            xMax = yMax = extent;
+            this._automaticExtent = EqualScaleExtent(bounds);
+            var extent = this.FixedExtent ?? this._automaticExtent.Value;
+            this._home = (-extent, extent, -extent, extent);
         }
         else
         {
             this._automaticExtent = null;
-            var nonnegativeX = xMin >= 0;
-            var dx = xMax > xMin ? (xMax - xMin) * 0.02 : Math.Max(0.5, Math.Abs(xMin) * 0.1);
-            xMin -= dx;
-            xMax += dx;
-            if (this._logX)
-            {
-                xMin = Math.Max(Math.Log10(double.Epsilon), xMin);
-                xMax = Math.Min(Math.BitDecrement(Math.Log10(double.MaxValue)), xMax);
-            }
-            else if (nonnegativeX) xMin = Math.Max(0, xMin);
-            var dy = yMax > yMin ? (yMax - yMin) * 0.10 : Math.Max(1e-9, Math.Abs(yMin) * 0.1);
-            yMin -= dy;
-            yMax += dy;
-            if (fixedY.HasValue) (yMin, yMax) = fixedY.Value;
-            if (this.NonnegativeY && !logarithmic) yMin = Math.Max(0, yMin);
+            this._home = AutomaticHome(bounds, fixedY, logarithmic);
         }
-        this._home = (xMin, xMax, yMin, yMax);
         if (resetView || logChanged) ResetView();
         Invalidate();
+    }
+
+    /// <summary>Symmetric half-span covering data, the vector and the cached ellipse with a 15% margin.</summary>
+    private double EqualScaleExtent((double XMin, double XMax, double YMin, double YMax) bounds)
+    {
+        var (xMin, xMax, yMin, yMax) = bounds;
+        var extent = Math.Max(1e-9, Math.Max(Math.Max(Math.Abs(xMin), Math.Abs(xMax)), Math.Max(Math.Abs(yMin), Math.Abs(yMax)))) * 1.15;
+        if (this.Vector is { } vector) extent = Math.Max(extent, 1.15 * Math.Max(Math.Abs(vector.X), Math.Abs(vector.Y)));
+        // Include the cached outline in home bounds regardless of visibility so toggling never changes the view.
+        foreach (var point in this.CovarianceEllipse)
+            extent = Math.Max(extent, 1.15 * Math.Max(Math.Abs(point.X), Math.Abs(point.Y)));
+        return extent;
+    }
+
+    /// <summary>Pads data bounds (2% in x, 10% in y), clamps log and non-negative axes, and applies fixed limits.</summary>
+    private (double XMin, double XMax, double YMin, double YMax) AutomaticHome(
+        (double XMin, double XMax, double YMin, double YMax) bounds, (double Min, double Max)? fixedY, bool logarithmic)
+    {
+        var (xMin, xMax, yMin, yMax) = bounds;
+        var nonnegativeX = xMin >= 0;
+        var dx = xMax > xMin ? (xMax - xMin) * 0.02 : Math.Max(0.5, Math.Abs(xMin) * 0.1);
+        xMin -= dx;
+        xMax += dx;
+        if (this._logX)
+        {
+            xMin = Math.Max(Math.Log10(double.Epsilon), xMin);
+            xMax = Math.Min(Math.BitDecrement(Math.Log10(double.MaxValue)), xMax);
+        }
+        else if (nonnegativeX) xMin = Math.Max(0, xMin);
+        var dy = yMax > yMin ? (yMax - yMin) * 0.10 : Math.Max(1e-9, Math.Abs(yMin) * 0.1);
+        yMin -= dy;
+        yMax += dy;
+        if (fixedY.HasValue) (yMin, yMax) = fixedY.Value;
+        if (this.NonnegativeY && !logarithmic) yMin = Math.Max(0, yMin);
+        return (xMin, xMax, yMin, yMax);
     }
 
     /// <summary>Scans retained series for axis bounds and the log floor without copying point collections.</summary>
     /// <remarks>X bounds include finite points below the amplitude floor so zero-valued spectra retain their frequency range.</remarks>
     private (double XMin, double XMax, double YMin, double YMax) GetDataBounds()
     {
-        var xMin = double.PositiveInfinity;
-        var xMax = double.NegativeInfinity;
-        var yMin = double.PositiveInfinity;
-        var yMax = double.NegativeInfinity;
-        foreach (var series in this._series)
-            foreach (var point in series.Points)
-            {
-                var x = TransformX(point.X);
-                if (!double.IsFinite(x) || !double.IsFinite(point.Y)) continue;
-                xMin = Math.Min(xMin, x);
-                xMax = Math.Max(xMax, x);
-                yMin = Math.Min(yMin, point.Y);
-                yMax = Math.Max(yMax, point.Y);
-            }
-
+        var (xMin, xMax, yMin, yMax) = ScanFiniteBounds();
         this._logFloor = Math.Max(LogFloorMinimum, yMax * LogFloorRatio);
         this._hasDrawablePoints = yMin != double.PositiveInfinity && (!this._logY || yMax >= this._logFloor);
         if (this._logY && this._hasDrawablePoints)
         {
             // The floor depends on the maximum across all visible series, so find the eligible minimum in a second pass.
-            yMin = double.PositiveInfinity;
-            foreach (var series in this._series)
-                foreach (var point in series.Points)
-                    if (double.IsFinite(TransformX(point.X)) && double.IsFinite(point.Y) && point.Y >= this._logFloor)
-                        yMin = Math.Min(yMin, point.Y);
-            yMin = Math.Log10(yMin);
+            yMin = Math.Log10(MinimumAtOrAboveFloor());
             yMax = Math.Log10(yMax);
         }
         if (xMin == double.PositiveInfinity) (xMin, xMax) = (0, 1);
         if (!this._hasDrawablePoints) (yMin, yMax) = this._logY ? (-12, -3) : (-1, 1);
         return (xMin, xMax, yMin, yMax);
+    }
+
+    /// <summary>Bounds of points with a finite transformed x and finite y; infinities when there are none.</summary>
+    private (double XMin, double XMax, double YMin, double YMax) ScanFiniteBounds()
+    {
+        var xMin = double.PositiveInfinity;
+        var xMax = double.NegativeInfinity;
+        var yMin = double.PositiveInfinity;
+        var yMax = double.NegativeInfinity;
+        foreach (var point in this._series.SelectMany(series => series.Points))
+        {
+            var x = TransformX(point.X);
+            if (!double.IsFinite(x) || !double.IsFinite(point.Y)) continue;
+            xMin = Math.Min(xMin, x);
+            xMax = Math.Max(xMax, x);
+            yMin = Math.Min(yMin, point.Y);
+            yMax = Math.Max(yMax, point.Y);
+        }
+        return (xMin, xMax, yMin, yMax);
+    }
+
+    private double MinimumAtOrAboveFloor()
+    {
+        var minimum = double.PositiveInfinity;
+        foreach (var point in this._series.SelectMany(series => series.Points))
+            if (double.IsFinite(TransformX(point.X)) && double.IsFinite(point.Y) && point.Y >= this._logFloor)
+                minimum = Math.Min(minimum, point.Y);
+        return minimum;
     }
 
     /// <summary>Restores the automatic or fixed bounds calculated by the last <see cref="SetData"/> call.</summary>
@@ -598,44 +621,90 @@ internal sealed class PlotView : Control
     private void DrawSeries(Graphics g, RectangleF area, PlotSeries series, SeriesStyle style,
         IReadOnlyList<PlotPoint>? points = null)
     {
-        using var pen = new Pen(SeriesColor(series.Color, style), style == SeriesStyle.Focused ? 2.6f : 1.6f);
-        // Reuse native drawing resources across markers instead of creating and disposing one per point.
-        using var markerBrush = series.Markers || series.Lines ? new SolidBrush(SeriesColor(series.Color, style)) : null;
-        using var weakPen = series.Markers ? new Pen(SeriesColor(this.Style.WeakPoint, style), style == SeriesStyle.Focused ? 1.8f : 1.4f) : null;
-        PointF? previous = null;
-        var previousOrder = 0.0;
-        object? previousTag = null;
-        PointF? isolatedPoint = null;
-
+        using var painter = new SeriesPainter(this, g, area, series, style);
         // Spectrum is reduced to min/max per pixel column; narrow peaks remain visible.
         foreach (var point in points ?? RenderPoints(series, area))
         {
-            if (!double.IsFinite(TransformX(point.X)) || !double.IsFinite(TransformY(point.Y)))
-            {
-                DrawIsolatedPoint(g, area, isolatedPoint, markerBrush);
-                isolatedPoint = null;
-                previous = null;
-                continue;
-            }
-            var screen = ToScreen(point, area);
-            if (series.Lines && previous.HasValue && !point.Weak && series.CanConnect?.Invoke(previousTag, point.Tag) != false)
-            {
-                if (series.OrderColors) pen.Color = SeriesColor(this.Style.OrderPalette.GetColor((previousOrder + point.Order) / 2), style);
-                g.DrawLine(pen, previous.Value, screen);
-                isolatedPoint = null;
-            }
-            else
-            {
-                DrawIsolatedPoint(g, area, isolatedPoint, markerBrush);
-                isolatedPoint = series.Lines && !series.Markers ? screen : null;
-            }
-            if (series.Markers && area.Contains(screen)) DrawMarker(g, screen, point, series, style, markerBrush!, weakPen!);
-            previous = point.Weak ? null : screen;
-            previousOrder = point.Order;
-            previousTag = point.Tag;
+            if (double.IsFinite(TransformX(point.X)) && double.IsFinite(TransformY(point.Y))) painter.Add(point, ToScreen(point, area));
+            else painter.Break();
+        }
+        painter.Finish();
+    }
+
+    /// <summary>Draws one series' segments, isolated points and markers in a single pass, reusing native resources.</summary>
+    private sealed class SeriesPainter : IDisposable
+    {
+        private readonly PlotView _view;
+        private readonly Graphics _graphics;
+        private readonly RectangleF _area;
+        private readonly PlotSeries _series;
+        private readonly SeriesStyle _style;
+        private readonly Pen _pen;
+        private readonly SolidBrush? _markerBrush;
+        private readonly Pen? _weakPen;
+        private PointF? _previous;
+        private double _previousOrder;
+        private object? _previousTag;
+        private PointF? _isolatedPoint;
+
+        internal SeriesPainter(PlotView view, Graphics graphics, RectangleF area, PlotSeries series, SeriesStyle style)
+        {
+            this._view = view;
+            this._graphics = graphics;
+            this._area = area;
+            this._series = series;
+            this._style = style;
+            this._pen = new Pen(view.SeriesColor(series.Color, style), style == SeriesStyle.Focused ? 2.6f : 1.6f);
+            // Reuse native drawing resources across markers instead of creating and disposing one per point.
+            this._markerBrush = series.Markers || series.Lines ? new SolidBrush(view.SeriesColor(series.Color, style)) : null;
+            this._weakPen = series.Markers ? new Pen(view.SeriesColor(view.Style.WeakPoint, style), style == SeriesStyle.Focused ? 1.8f : 1.4f) : null;
         }
 
-        DrawIsolatedPoint(g, area, isolatedPoint, markerBrush);
+        /// <summary>Ends the current line at a point that cannot be drawn.</summary>
+        internal void Break()
+        {
+            DrawIsolatedPoint(this._graphics, this._area, this._isolatedPoint, this._markerBrush);
+            this._isolatedPoint = null;
+            this._previous = null;
+        }
+
+        /// <summary>Continues the line to a drawable point, or starts a new one, and draws its marker.</summary>
+        internal void Add(PlotPoint point, PointF screen)
+        {
+            if (this._previous.HasValue && Joins(point)) DrawSegment(this._previous.Value, screen, point.Order);
+            else
+            {
+                DrawIsolatedPoint(this._graphics, this._area, this._isolatedPoint, this._markerBrush);
+                this._isolatedPoint = this._series.Lines && !this._series.Markers ? screen : null;
+            }
+            if (this._series.Markers && this._area.Contains(screen))
+                this._view.DrawMarker(this._graphics, screen, point, this._series, this._style, this._markerBrush!, this._weakPen!);
+            this._previous = point.Weak ? null : screen;
+            this._previousOrder = point.Order;
+            this._previousTag = point.Tag;
+        }
+
+        /// <summary>Draws a pending single point once the series ends.</summary>
+        internal void Finish() => DrawIsolatedPoint(this._graphics, this._area, this._isolatedPoint, this._markerBrush);
+
+        public void Dispose()
+        {
+            this._weakPen?.Dispose();
+            this._markerBrush?.Dispose();
+            this._pen.Dispose();
+        }
+
+        /// <summary>Whether a drawable point continues the line from the previous drawable point.</summary>
+        private bool Joins(PlotPoint point) =>
+            this._series.Lines && !point.Weak && this._series.CanConnect?.Invoke(this._previousTag, point.Tag) != false;
+
+        private void DrawSegment(PointF from, PointF to, double order)
+        {
+            if (this._series.OrderColors)
+                this._pen.Color = this._view.SeriesColor(this._view.Style.OrderPalette.GetColor((this._previousOrder + order) / 2), this._style);
+            this._graphics.DrawLine(this._pen, from, to);
+            this._isolatedPoint = null;
+        }
     }
 
     /// <summary>Keeps isolated spectral bins visible when neighboring amplitudes are outside the log range.</summary>
@@ -817,26 +886,32 @@ internal sealed class PlotView : Control
     {
         var area = this.PlotArea;
         if (!area.Contains(location)) { SetHighlight(null, null); return null; }
-        PlotPoint? nearest = null;
-        PlotSeries? nearestSeries = null;
-        var distance = 100.0;
-        void Consider(PlotSeries series, IReadOnlyList<PlotPoint> points)
-        {
-            foreach (var point in points)
-            {
-                if (!double.IsFinite(TransformX(point.X)) || !double.IsFinite(TransformY(point.Y))) continue;
-                var screen = ToScreen(point, area);
-                if (!area.Contains(screen)) continue;
-                var d = Math.Pow(screen.X - location.X, 2) + Math.Pow(screen.Y - location.Y, 2);
-                if (d < distance) { distance = d; nearest = point; nearestSeries = series; }
-            }
-        }
+        var nearest = new NearestPoint(null, null, 100.0);
         // Original neighbors omitted by display decimation remain inspectable in the focused overlay.
-        if (this._highlightSeries is { Markers: true } highlighted) Consider(highlighted, this._highlightNeighborhood);
+        if (this._highlightSeries is { Markers: true } highlighted)
+            nearest = FindNearer(nearest, highlighted, this._highlightNeighborhood, location, area);
         foreach (var series in this._series)
-            if (series.Markers) Consider(series, series.Points);
-        SetHighlight(nearest, nearestSeries);
-        return nearest?.Tag;
+            if (series.Markers) nearest = FindNearer(nearest, series, series.Points, location, area);
+        SetHighlight(nearest.Point, nearest.Series);
+        return nearest.Point?.Tag;
+    }
+
+    /// <summary>Closest point found so far within the hover radius, by squared screen distance.</summary>
+    private readonly record struct NearestPoint(PlotPoint? Point, PlotSeries? Series, double SquaredDistance);
+
+    /// <summary>Returns the first drawable point of <paramref name="points"/> strictly nearer than <paramref name="best"/>,
+    /// scanning in order, or <paramref name="best"/> unchanged.</summary>
+    private NearestPoint FindNearer(NearestPoint best, PlotSeries series, IReadOnlyList<PlotPoint> points, Point location, RectangleF area)
+    {
+        foreach (var point in points)
+        {
+            if (!double.IsFinite(TransformX(point.X)) || !double.IsFinite(TransformY(point.Y))) continue;
+            var screen = ToScreen(point, area);
+            if (!area.Contains(screen)) continue;
+            var d = Math.Pow(screen.X - location.X, 2) + Math.Pow(screen.Y - location.Y, 2);
+            if (d < best.SquaredDistance) best = new NearestPoint(point, series, d);
+        }
+        return best;
     }
 
     /// <summary>Highlights an external point using the first marker series, or clears the highlight when null.</summary>
