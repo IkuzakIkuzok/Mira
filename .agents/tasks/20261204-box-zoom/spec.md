@@ -45,8 +45,11 @@ the view, exactly as after Ctrl+wheel or panning.
   clipped to the plot area.
 - Release of the left button: if the dragged rectangle is narrower or shorter than 5 px, nothing changes. Otherwise
   the view becomes the rectangle converted to axis coordinates (log10 on logarithmic axes, as for Ctrl+wheel).
-- Equal-scale plots (`EqualScale`, the Complex plane): the shorter side of the rectangle, in axis units, is widened
-  to the longer side around the rectangle's center, so the shown area is a square containing the selection.
+- Equal-scale plots (`EqualScale`, the Complex plane): the start point stays fixed as one corner of a square whose
+  side, in axis units, is the longer side of the dragged rectangle; the square extends from the start point toward the
+  pointer on both axes, so it always contains the pointer (the shorter side is lengthened in the pointer's direction).
+  The square may extend beyond the plot area on the shorter side; the rubber band is clipped there, and the shown view
+  is the whole square. The 5 px rule below applies to the dragged rectangle, not to the square.
 - Limits: the same validity rules as Ctrl+wheel — the new X range must be valid for the axis (positive on a log axis),
   all bounds finite, and each range at least 1e-18 axis units. Otherwise nothing changes.
 - On a change: `IsViewAdjusted` becomes true, the hover highlight is cleared, and the plot repaints. The selected
@@ -111,7 +114,7 @@ only around the press, like `MouseWheelInput.Press`.
 |----|-------------------|-----------------|-------------|--------------|
 | A1 | Spectrum (linear axes): Shift+press at 25 %/25 % of the plot area, move to 75 %/60 %, release | X and Y bounds equal the axis values at those pixel positions (relative error ≤ 1e-9); X and Y spans change by different factors; `IsViewAdjusted` true; selected bin unchanged; `XSelected` not raised | R1, R4 | Automated |
 | A2 | Spectrum with Log amplitude and Log frequency on, same drag | Bounds equal the log10 axis values at those pixels | R1 | Automated |
-| A3 | Complex plane: drag a rectangle twice as wide as tall | View is square in axis units, centered on the rectangle's center, side equal to the rectangle's width in axis units | R1 | Automated |
+| A3 | Complex plane: drag a rectangle twice as wide as tall, once toward each of the four quadrants (right-down, right-up, left-down, left-up) and once taller than wide | View is square in axis units with side equal to the rectangle's longer side; the start point is the square's corner, and the square lies on the pointer's side on both axes | R1 | Automated |
 | A4 | Spectrum: release outside the plot area (beyond the right and bottom edges) | Bounds use the plot area's right and bottom edges | R1 | Automated |
 | A5 | Drags of 4×100 px and 100×4 px, and a Shift+click without movement on the Complex plane over a marker | View unchanged; `IsViewAdjusted` unchanged; `PointClicked` and `XSelected` not raised | R3, R4 | Automated |
 | A6 | Start a drag, then (a) Escape, (b) right-button press, (c) capture lost; then release | View unchanged in each case; after (b), the next ordinary right-drag pans as before | R3, R4 | Automated |
@@ -120,7 +123,7 @@ only around the press, like `MouseWheelInput.Press`.
 | A9 | After an area zoom: double-click | Home view restored, `IsViewAdjusted` false | R4 | Automated |
 | A10 | Time-domain window: area zoom, then a block change that refreshes the plot | The zoomed view is kept (existing `IsViewAdjusted` behavior) | R1 | Automated |
 | A11 | Hint texts | Equal the exact strings in 3.3; each line's `TextRenderer` width fits its label at the form's minimum size | R5 | Automated |
-| A12 | Real mouse, each plot (spectrum, Phase evolution, Complex plane, Long-term, Time domain): Shift+drag | Cross cursor and dashed translucent rectangle while dragging (square on the Complex plane), the area is shown on release; Esc during a drag cancels; ordinary clicks, Ctrl+click, right-drag pan and double-click work as before | R1–R4 | Manual: open `samples/sample_data.bin`, open Long-term and Time domain, try each gesture |
+| A12 | Real mouse, each plot (spectrum, Phase evolution, Complex plane, Long-term, Time domain): Shift+drag | Cross cursor and dashed translucent rectangle while dragging (on the Complex plane a square anchored at the start point that follows the pointer), the area is shown on release; Esc during a drag cancels; ordinary clicks, Ctrl+click, right-drag pan and double-click work as before | R1–R4 | Manual: open `samples/sample_data.bin`, open Long-term and Time domain, try each gesture |
 
 ## 8. Validation
 
