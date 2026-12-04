@@ -49,7 +49,7 @@ public sealed class WaveformSetTests
     [Fact]
     public void ReportsADecreaseAcrossAMissingTime()
     {
-        Assert.True(Timed(0, null, 2, 1).HasNonmonotonicTimes);
+        Assert.True(Timed(0, 2, null, 1).HasNonmonotonicTimes);
     }
 
     [Fact]

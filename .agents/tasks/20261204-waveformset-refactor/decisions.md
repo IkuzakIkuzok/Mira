@@ -1,0 +1,1 @@
+- 2026-12-04 A6 input corrected from 0, missing, 2, 1 to 0, 2, missing, 1: the original decrease was between adjacent values, so a mutation that resets the previous time at a gap went undetected.

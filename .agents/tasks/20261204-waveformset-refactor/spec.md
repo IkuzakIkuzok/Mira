@@ -63,7 +63,7 @@ A2–A8 are written and committed first, and must pass on the code **before** th
 | A3 | Waveforms of lengths 2 and 3 | `InvalidDataException` with the message "Waveform lengths differ between acquisitions." | R1, R3 | Automated |
 | A4 | Zero-length waveform; interval 0; NaN origin | `InvalidDataException` (time-axis message) for each | R1, R3 | Automated |
 | A5 | Flags None, Lower, Upper, Lower\|Upper, Lower, and an undefined value `(ClippingFlags)4` | Flagged 5; lower-only 2; upper-only 1; both 1 | R1, R3 | Automated |
-| A6 | Elapsed times 0, missing, 2, 1 (decrease across a missing value) | `HasNonmonotonicTimes` true | R1, R3 | Automated |
+| A6 | Elapsed times 0, 2, missing, 1 (decrease across a missing value) | `HasNonmonotonicTimes` true | R1, R3 | Automated |
 | A7 | Elapsed times 0, 1, 1, missing, 3 (equal times, missing value) and all times missing | `HasNonmonotonicTimes` false for both | R1, R3 | Automated |
 | A8 | Recording times 5 s, missing, 2 s, 9 s | `FirstRecordedAt` = 2 s and `LastRecordedAt` = 9 s (minimum and maximum, not first and last in order) | R1, R3 | Automated |
 
