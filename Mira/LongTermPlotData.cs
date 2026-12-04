@@ -52,25 +52,39 @@ internal sealed class LongTermPlotData
         }
 
         const int buckets = MaximumPoints / 4;
-        Span<int> chosen = stackalloc int[4];
         for (var b = 0; b < buckets; b++)
         {
             cancellationToken.ThrowIfCancellationRequested();
             var first = (int)((long)b * source.Count / buckets);
             var end = (int)((long)(b + 1) * source.Count / buckets);
-            var min = first; var max = first;
-            for (var i = first + 1; i < end; i++)
-            {
-                if ((i & 4095) == 0) cancellationToken.ThrowIfCancellationRequested();
-                if (source[i].MeanVoltage < source[min].MeanVoltage) min = i;
-                if (source[i].MeanVoltage > source[max].MeanVoltage) max = i;
-            }
-            chosen[0] = first; chosen[1] = min; chosen[2] = max; chosen[3] = end - 1;
-            chosen.Sort();
-            for (var i = 0; i < chosen.Length; i++)
-                if (i == 0 || chosen[i] != chosen[i - 1]) indices.Add(chosen[i]);
+            var (min, max) = FindExtrema(source, first, end, cancellationToken);
+            AddInOrder(indices, first, min, max, end - 1);
         }
         return indices;
+    }
+
+    /// <summary>Finds the lowest and highest mean voltage in [<paramref name="first"/>, <paramref name="end"/>);
+    /// on ties the earliest acquisition wins.</summary>
+    private static (int Min, int Max) FindExtrema(IReadOnlyList<MeanVoltagePoint> source, int first, int end,
+        CancellationToken cancellationToken)
+    {
+        var min = first; var max = first;
+        for (var i = first + 1; i < end; i++)
+        {
+            if ((i & 4095) == 0) cancellationToken.ThrowIfCancellationRequested();
+            if (source[i].MeanVoltage < source[min].MeanVoltage) min = i;
+            if (source[i].MeanVoltage > source[max].MeanVoltage) max = i;
+        }
+        return (min, max);
+    }
+
+    /// <summary>Adds a bucket's first, minimum, maximum and last indices in acquisition order, each once.</summary>
+    private static void AddInOrder(List<int> indices, int first, int min, int max, int last)
+    {
+        Span<int> chosen = [first, min, max, last];
+        chosen.Sort();
+        for (var i = 0; i < chosen.Length; i++)
+            if (i == 0 || chosen[i] != chosen[i - 1]) indices.Add(chosen[i]);
     }
 
     /// <summary>Builds both display modes and clipping overlays together, sharing tags without another full-data pass.</summary>
