@@ -878,6 +878,9 @@ internal sealed class PlotView : Control
     protected override void OnMouseMove(MouseEventArgs e)
     {
         base.OnMouseMove(e);
+        // A canceled drag whose release happened elsewhere must not keep suppressing hover and selection.
+        if (this._areaZoomAwaitingRelease && !this._areaZoomStart.HasValue && (e.Button & MouseButtons.Left) == 0)
+            this._areaZoomAwaitingRelease = false;
         if (this._areaZoomAwaitingRelease)
         {
             if (this._areaZoomStart.HasValue) UpdateAreaZoom(e.Location);

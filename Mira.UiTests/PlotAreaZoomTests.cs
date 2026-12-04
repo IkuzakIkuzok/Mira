@@ -80,6 +80,15 @@ internal static class PlotAreaZoomTests
                 Assert.Equal(0, selections);
             }
         }
+        // After a canceled drag released outside the plot, hover resumes on the next move without a button.
+        var marker = Pixel(Area(plot), 0.5, 0.5);
+        Press(plot, Pixel(Area(plot), 0.2, 0.2), Keys.Shift);
+        Mouse(plot, "OnMouseMove", Pixel(Area(plot), 0.8, 0.8), MouseButtons.Left);
+        object[] escape = [new Message(), Keys.Escape];
+        typeof(PlotView).GetMethod("ProcessCmdKey", PrivateInstance)!.Invoke(plot, escape);
+        Mouse(plot, "OnMouseMove", marker, MouseButtons.None);
+        Assert.NotNull(Field<PlotPoint?>(plot, "_highlight"));
+
         // Produce a 2e-18-wide home view through data, without changing private navigation state.
         plot.EqualScale = false;
         plot.SelectX = true;

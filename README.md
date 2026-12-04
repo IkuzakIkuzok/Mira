@@ -40,7 +40,7 @@ For building from source, see the [developer guide](docs/DEVELOPMENT.md).
    and **Log frequency** independently switch the scales. Log frequency hides
    0 Hz and its cursor; the selection readout and CSV export still include DC.
 7. Hold **Ctrl** and use the mouse wheel to zoom in any plot.
-   Shift+drag to zoom to an area. The wheel alone
+   **Shift+drag** to zoom to an area. The wheel alone
    selects frequencies on the spectrum and leaves the lower plots unchanged.
    Right-drag to pan, and double-click or choose
    **Reset axes** to restore the view. The I/Q axes retain equal scales and
@@ -189,7 +189,7 @@ zooming retains that overview, and hover inspects displayed acquisitions.
 
 Hover a point for its original acquisition number, recording time, elapsed time,
 mean voltage and clipping flag in the details area. Use **Ctrl+wheel** to zoom,
-Shift+drag to zoom to an area,
+**Shift+drag** to zoom to an area,
 right-drag to pan, and double-click or **Reset axes** to restore the view.
 
 Interpret these values as **mean detected voltage**, not a direct measurement of
@@ -211,7 +211,7 @@ The window follows the main window's loaded file and clipped exclusion setting.
 Its Preprocess selection starts from the main window's selection when opened,
 then remains independent. Components not phase-locked to the acquisition start
 average toward zero.
-Use **Ctrl+wheel** to zoom or Shift+drag to zoom to an area.
+Use **Ctrl+wheel** to zoom or **Shift+drag** to zoom to an area.
 
 Overlay blocks by entering a list such as `1, 5, 10-12` in **Blocks** (up to
 20 distinct blocks), then pressing Enter or leaving the box. Block numbering
