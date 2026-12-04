@@ -200,7 +200,6 @@ internal sealed partial class TimeDomainAnalysisForm : Form
     {
         if (this._source is not { } data || this._preparedMean is not { } mean) return;
         var series = new List<PlotSeries>();
-        if (this._showMean.Checked) series.Add(new PlotSeries("Mean of used acquisitions", this._settings.CoherentAmplitude, mean.Points));
         var unused = new List<int>();
         foreach (var block in this._preparedBlocks)
         {
@@ -211,6 +210,8 @@ internal sealed partial class TimeDomainAnalysisForm : Form
         }
         if (this._selectedBlocks.Length > 0)
             series.Add(new PlotSeries("Selected blocks (color: acquisition order)", Color.Empty, [], OrderColors: true));
+        // Drawn last so the usually smaller mean stays visible over block waveforms.
+        if (this._showMean.Checked) series.Add(new PlotSeries("Mean of used acquisitions", this._settings.CoherentAmplitude, mean.Points));
         this._counts.Text = $"Total {data.Count:N0} / {ClippingSummary.Format(data)} / Used {mean.Analysis.UsedCount:N0}    Exclusion {(this._exclude ? "ON" : "OFF")}\n" +
             $"Samples {data.SampleCount:N0}    Δt = {SiUnits.Format(data.SampleInterval, "s")}    Time axis [{SiUnits.Format(data.TimeOrigin, "s")}, {SiUnits.Format(data.LastSampleTime, "s")}]\n" +
             $"Block size {this._blockSize:N0} ({this.TotalBlocks:N0} blocks)    Shown: {(this._selectedBlocks.Length == 0 ? "none" : Normalize(this._selectedBlocks))}" +

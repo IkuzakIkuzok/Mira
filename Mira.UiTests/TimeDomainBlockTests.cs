@@ -369,12 +369,16 @@ public sealed class TimeDomainBlockTests
         Field<ComboBox>(window, "_preprocess").SelectedItem = Preprocessing.LinearDetrend;
         await Ready(window);
         CheckBlocks(window, data, 50, true, Preprocessing.LinearDetrend, [1, 2, 3, 4, 5]);
-        var mean = Series(window)[0].Points;
+        var shown = Series(window);
+        Assert.Equal("Mean of used acquisitions", shown[^1].Name);
+        Assert.Equal(5, shown.Take(shown.Count - 1).Count(s => !s.InLegend));
+        var mean = shown[^1].Points;
         Field<CheckBox>(window, "_showMean").Checked = false;
         Assert.DoesNotContain(Series(window), s => s.Name == "Mean of used acquisitions");
         Assert.Equal(5, Series(window).Count(s => !s.InLegend));
         Field<CheckBox>(window, "_showMean").Checked = true;
-        Assert.Same(mean, Series(window)[0].Points);
+        Assert.Equal("Mean of used acquisitions", Series(window)[^1].Name);
+        Assert.Same(mean, Series(window)[^1].Points);
         var plot = Field<PlotView>(window, "_plot");
         var area = Area(plot);
         MouseWheelInput.Send(plot, new MouseEventArgs(MouseButtons.None, 0, (int)(area.Left + area.Width / 2), (int)(area.Top + area.Height / 2), 120), Keys.Control);
