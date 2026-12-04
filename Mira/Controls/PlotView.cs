@@ -68,6 +68,10 @@ internal sealed class PlotView : Control
     private double _xMin = 0, _xMax = 1, _yMin = -1, _yMax = 1;
     private (double XMin, double XMax, double YMin, double YMax) _home;
     private Point? _panStart;
+    private Point? _areaZoomStart;
+    private PointF _areaZoomCorner;
+    private Cursor? _areaZoomPreviousCursor;
+    private bool _areaZoomAwaitingRelease;
     private (double X, double Y) _panOrigin;
     private PlotPoint? _highlight;
     private bool _highlightIsExternal;
@@ -386,6 +390,7 @@ internal sealed class PlotView : Control
         DrawEmptyState(g, area);
         DrawPlotContent(g, area);
         DrawAnnotation(g, area);
+        DrawAreaZoom(g, area);
     }
 
     /// <summary>Draws a readable note over data without painting outside the plot area.</summary>
@@ -841,7 +846,18 @@ internal sealed class PlotView : Control
     {
         base.OnMouseDown(e);
         Focus();
+        if (this._areaZoomStart.HasValue)
+        {
+            if (e.Button == MouseButtons.Right) CancelAreaZoom();
+            return;
+        }
+        this._areaZoomAwaitingRelease = false;
         if (!this.PlotArea.Contains(e.Location)) return;
+        if (e.Button == MouseButtons.Left && ModifierKeys == Keys.Shift)
+        {
+            StartAreaZoom(e.Location);
+            return;
+        }
         if (e.Button == MouseButtons.Right)
         {
             SetHighlight(null, null);
@@ -862,6 +878,11 @@ internal sealed class PlotView : Control
     protected override void OnMouseMove(MouseEventArgs e)
     {
         base.OnMouseMove(e);
+        if (this._areaZoomAwaitingRelease)
+        {
+            if (this._areaZoomStart.HasValue) UpdateAreaZoom(e.Location);
+            return;
+        }
         if (this._panStart is { } start)
         {
             var dx = (e.X - start.X) / this.PlotArea.Width * (this._xMax - this._xMin);
@@ -952,9 +973,116 @@ internal sealed class PlotView : Control
     }
 
     /// <inheritdoc/>
-    protected override void OnMouseUp(MouseEventArgs e) { base.OnMouseUp(e); this._panStart = null; this.Capture = false; }
+    protected override void OnMouseUp(MouseEventArgs e)
+    {
+        base.OnMouseUp(e);
+        if (this._areaZoomAwaitingRelease)
+        {
+            if (e.Button == MouseButtons.Left) FinishAreaZoom(e.Location);
+            return;
+        }
+        this._panStart = null;
+        this.Capture = false;
+    }
     /// <inheritdoc/>
-    protected override void OnMouseCaptureChanged(EventArgs e) { base.OnMouseCaptureChanged(e); if (!this.Capture) this._panStart = null; }
+    protected override void OnMouseCaptureChanged(EventArgs e)
+    {
+        base.OnMouseCaptureChanged(e);
+        if (!this.Capture)
+        {
+            this._panStart = null;
+            CancelAreaZoom();
+        }
+    }
+
+    /// <inheritdoc/>
+    protected override bool ProcessCmdKey(ref Message msg, Keys keyData)
+    {
+        if ((keyData & Keys.KeyCode) == Keys.Escape) CancelAreaZoom();
+        return base.ProcessCmdKey(ref msg, keyData);
+    }
+
+    private void StartAreaZoom(Point location)
+    {
+        this._panStart = null;
+        this._areaZoomStart = location;
+        this._areaZoomCorner = location;
+        this._areaZoomAwaitingRelease = true;
+        this._areaZoomPreviousCursor = this.Cursor;
+        this.Cursor = Cursors.Cross;
+        SetHighlight(null, null);
+        this.Capture = true;
+        Invalidate();
+    }
+
+    private void UpdateAreaZoom(Point location)
+    {
+        var area = this.PlotArea;
+        this._areaZoomCorner = new PointF(Math.Clamp(location.X, area.Left, area.Right), Math.Clamp(location.Y, area.Top, area.Bottom));
+        Invalidate();
+    }
+
+    private (double XMin, double XMax, double YMin, double YMax) AreaZoomBounds()
+    {
+        var start = this._areaZoomStart!.Value;
+        var corner = this._areaZoomCorner;
+        var area = this.PlotArea;
+        var xMin = this._xMin + (Math.Min(start.X, corner.X) - (double)area.Left) / area.Width * (this._xMax - this._xMin);
+        var xMax = this._xMin + (Math.Max(start.X, corner.X) - (double)area.Left) / area.Width * (this._xMax - this._xMin);
+        var yMin = this._yMax - (Math.Max(start.Y, corner.Y) - (double)area.Top) / area.Height * (this._yMax - this._yMin);
+        var yMax = this._yMax - (Math.Min(start.Y, corner.Y) - (double)area.Top) / area.Height * (this._yMax - this._yMin);
+        if (this.EqualScale)
+        {
+            var side = Math.Max(xMax - xMin, yMax - yMin);
+            var x = xMin / 2 + xMax / 2;
+            var y = yMin / 2 + yMax / 2;
+            (xMin, xMax, yMin, yMax) = (x - side / 2, x + side / 2, y - side / 2, y + side / 2);
+        }
+        return (xMin, xMax, yMin, yMax);
+    }
+
+    private void FinishAreaZoom(Point location)
+    {
+        if (this._areaZoomStart is { } start)
+        {
+            UpdateAreaZoom(location);
+            var (xMin, xMax, yMin, yMax) = AreaZoomBounds();
+            if (Math.Abs(this._areaZoomCorner.X - start.X) >= 5 && Math.Abs(this._areaZoomCorner.Y - start.Y) >= 5 &&
+                IsValidXRange(xMin, xMax) && double.IsFinite(yMin + yMax) && xMax - xMin >= 1e-18 && yMax - yMin >= 1e-18)
+            {
+                this.IsViewAdjusted |= (this._xMin, this._xMax, this._yMin, this._yMax) != (xMin, xMax, yMin, yMax);
+                (this._xMin, this._xMax, this._yMin, this._yMax) = (xMin, xMax, yMin, yMax);
+                SetHighlight(null, null);
+            }
+        }
+        CancelAreaZoom();
+        this._areaZoomAwaitingRelease = false;
+    }
+
+    private void CancelAreaZoom()
+    {
+        if (!this._areaZoomStart.HasValue) return;
+        this._areaZoomStart = null;
+        this.Cursor = this._areaZoomPreviousCursor;
+        this._areaZoomPreviousCursor = null;
+        this.Capture = false;
+        Invalidate();
+    }
+
+    private void DrawAreaZoom(Graphics g, RectangleF area)
+    {
+        if (!this._areaZoomStart.HasValue) return;
+        var (xMin, xMax, yMin, yMax) = AreaZoomBounds();
+        var rectangle = RectangleF.FromLTRB(AxisToScreenX(xMin, area), AxisToScreenY(yMax, area),
+            AxisToScreenX(xMax, area), AxisToScreenY(yMin, area));
+        var state = g.Save();
+        g.SetClip(area);
+        using var fill = new SolidBrush(Color.FromArgb(32, this.Style.SelectionCursor));
+        using var outline = new Pen(this.Style.SelectionCursor, 1) { DashStyle = DashStyle.Dash };
+        g.FillRectangle(fill, rectangle);
+        g.DrawRectangle(outline, rectangle.X, rectangle.Y, rectangle.Width, rectangle.Height);
+        g.Restore(state);
+    }
     /// <inheritdoc/>
     protected override void OnMouseDoubleClick(MouseEventArgs e) { base.OnMouseDoubleClick(e); ResetView(); }
     /// <inheritdoc/>

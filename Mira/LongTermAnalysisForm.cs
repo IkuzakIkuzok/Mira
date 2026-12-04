@@ -57,7 +57,7 @@ internal sealed class LongTermAnalysisForm : Form
         var notes = new Label
         {
             Dock = DockStyle.Fill, TextAlign = ContentAlignment.MiddleLeft, ForeColor = Color.FromArgb(96, 111, 125),
-            Text = "Original calibrated means, before FFT preprocessing. Orange markers: possibly clipped.\nCtrl+wheel: zoom   Right-drag: pan   Double-click: reset. Recording times are software timestamps."
+            Text = "Original calibrated means, before FFT preprocessing. Orange markers: possibly clipped.\nCtrl+wheel: zoom   Shift+drag: zoom to area   Right-drag: pan   Double-click: reset. Recording times are software timestamps."
         };
         var root = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = 1, RowCount = 6, Padding = new Padding(12) };
         root.RowStyles.Add(new RowStyle(SizeType.Absolute, 28));

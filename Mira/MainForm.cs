@@ -14,7 +14,7 @@ namespace Mira;
 public sealed class MainForm : Form
 {
     private const string Title = "Mira";
-    private const string NavigationHint = "Spectrum wheel: select frequency   Ctrl+Wheel: zoom   Right-drag: pan   Double-click: reset axes";
+    private const string NavigationHint = "Spectrum wheel: select frequency   Ctrl+Wheel: zoom   Shift+drag: zoom to area   Right-drag: pan   Double-click: reset axes";
     private readonly PlotSettings _settings;
     private readonly Icon _applicationIcon = new(typeof(MainForm), "Assets.Mira.ico");
     private readonly Button _open = new() { Text = "Open file…", AutoSize = true };

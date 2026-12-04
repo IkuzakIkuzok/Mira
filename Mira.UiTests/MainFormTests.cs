@@ -26,6 +26,13 @@ public sealed class MainFormTests
     });
 
     [Fact]
+    public Task PlotAreaZoom() => WithSampleAsync(form =>
+    {
+        PlotAreaZoomTests.Run(form);
+        return Task.CompletedTask;
+    });
+
+    [Fact]
     public Task PlotWheelModifiers() => WithSampleAsync(form =>
     {
         PlotWheelTests.Run(form);

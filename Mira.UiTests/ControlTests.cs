@@ -5,6 +5,15 @@ namespace Mira.UiTests;
 public sealed class ControlTests
 {
     [Fact]
+    public Task AreaZoomSmallDragsAndLimits() => UiThread.RunAsync(PlotAreaZoomTests.CheckSmallAndLimits);
+
+    [Fact]
+    public Task AreaZoomSurvivesBlockRefresh() => UiThread.RunAsync(PlotAreaZoomTests.CheckTimeDomainAsync);
+
+    [Fact]
+    public Task AreaZoomHintsFit() => UiThread.RunAsync(PlotAreaZoomTests.CheckHints);
+
+    [Fact]
     public Task AxisTicks() => UiThread.RunAsync(AxisTicksTests.Run);
 
     [Fact]

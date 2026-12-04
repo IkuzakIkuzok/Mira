@@ -87,7 +87,7 @@ internal sealed class TimeDomainAnalysisForm : Form
         var notes = new Label
         {
             Dock = DockStyle.Fill, TextAlign = ContentAlignment.MiddleLeft, ForeColor = Color.FromArgb(96, 111, 125),
-            Text = "Equal-weight average of the used acquisitions after each one's preprocessing; no window is applied.\nComponents not phase-locked to the acquisition start average toward zero.   Ctrl+wheel: zoom   Right-drag: pan   Double-click: reset.\nCtrl+click a Phase evolution or Complex plane point in the main window to toggle its block."
+            Text = "Equal-weight average of the used acquisitions after each one's preprocessing; no window is applied.\nComponents not phase-locked to the acquisition start average toward zero.\nCtrl+wheel: zoom   Shift+drag: zoom to area   Right-drag: pan   Double-click: reset.\nCtrl+click a Phase evolution or Complex plane point in the main window to toggle its block."
         };
         var root = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = 1, RowCount = 5, Padding = new Padding(12) };
         root.RowStyles.Add(new RowStyle(SizeType.Absolute, 28));
