@@ -87,6 +87,8 @@ public sealed class MainForm : Form
     internal MainForm(string? initialPath, PlotSettings settings)
     {
         ArgumentNullException.ThrowIfNull(settings);
+
+        // Settings and appearance
         this._settings = settings;
         this._spectrum.Style = settings.Style;
         this._phase.Style = settings.Style;
@@ -105,8 +107,12 @@ public sealed class MainForm : Form
         this.Font = new Font("Segoe UI", 9f);
         this.AllowDrop = true;
         this.KeyPreview = true;
+
+        // Layout
         BuildLayout();
         BuildIqRangeMenu();
+
+        // Choices, accessible names and initial texts
         this._window.Items.AddRange([.. Enum.GetValues<WindowFunction>().Cast<object>()]);
         this._window.SelectedItem = WindowFunction.Hann;
         // Items are the enum values themselves; only their display text is mapped.
@@ -126,6 +132,8 @@ public sealed class MainForm : Form
         this._point.Text = "Hover over a point to inspect its acquisition range, amplitude, phase, and recording time.";
         this._notes.Text = "Acquisition order does not imply consecutive triggers. Recording times may differ from hardware trigger timestamps.";
         this._status.Text = $"Ready  |  {NavigationHint}";
+
+        // Tooltips
         this._tips.SetToolTip(this._block, "Phase is calculated from included acquisitions within fixed original blocks. The final partial block uses its actual included count; empty blocks have no point.");
         this._tips.SetToolTip(this._excludeClipped, "Omit acquisitions containing ADC values 0 or 255 from analysis. Original data and block boundaries are retained. Possible clipping is not proof of saturation; compare both settings for selection bias.");
         this._tips.SetToolTip(this._unwrap, "Differences near 180° are ambiguous. Unwrapping restarts after a low-amplitude or empty block.");
@@ -135,11 +143,15 @@ public sealed class MainForm : Form
         this._tips.SetToolTip(this._logFrequency, "Use a logarithmic frequency axis. The 0 Hz bin and its cursor are omitted from the plot; analysis and export values are unchanged.");
         this._tips.SetToolTip(this._phaseAxis, "Elapsed time is measured in seconds from the first acquisition's recording time. Blocks use the mean elapsed time of all their acquisitions. Blocks with missing or incompatible recording times are omitted from this view.");
         this._tips.SetToolTip(this._export, "Export selected-frequency details (Ctrl+S) or both frequency spectra (Ctrl+Shift+S), then select where to save the CSV file. The spectra CSV includes both RMS and coherent amplitudes, including DC, regardless of plot visibility or axis scales.");
+
+        // Export menu
         this._exportMenu.Font = this.Font;
         this._exportMenu.Items.Add(new ToolStripMenuItem("Selected frequency details…", null,
             async (_, _) => await ExportAsync(exportSpectrum: false), Keys.Control | Keys.S));
         this._exportMenu.Items.Add(new ToolStripMenuItem("Frequency spectra (RMS + coherent)…", null,
             async (_, _) => await ExportAsync(exportSpectrum: true), Keys.Control | Keys.Shift | Keys.S));
+
+        // Event wiring
         this._open.Click += async (_, _) => await OpenDialogAsync();
         this._longTerm.Click += (_, _) => OpenLongTermAnalysis();
         this._timeDomain.Click += (_, _) => OpenTimeDomainAnalysis();
@@ -147,12 +159,7 @@ public sealed class MainForm : Form
         this._window.SelectedIndexChanged += async (_, _) => await ReanalyzeAsync();
         this._preprocess.SelectedIndexChanged += async (_, _) => await ReanalyzeAsync();
         this._excludeClipped.CheckedChanged += async (_, _) => await UpdatePopulationAsync();
-        this._block.ValueChanged += (_, _) =>
-        {
-            QueueSelection();
-            if (this._result is { } result)
-                _ = this._timeDomainWindow?.BindAsync(result.Data, result.Settings.ExcludePossiblyClipped, (int)this._block.Value);
-        };
+        this._block.ValueChanged += (_, _) => OnBlockSizeChanged();
         this._unwrap.CheckedChanged += (_, _) => QueueSelection();
         this._trajectory.CheckedChanged += (_, _) => RenderSelection();
         this._covarianceEllipse.CheckedChanged += (_, _) =>
@@ -189,17 +196,35 @@ public sealed class MainForm : Form
         DragEnter += (_, e) => { if (!this._busy && e.Data?.GetDataPresent(DataFormats.FileDrop) == true) e.Effect = DragDropEffects.Copy; };
         DragDrop += async (_, e) => { if (!this._busy && e.Data?.GetData(DataFormats.FileDrop) is string[] { Length: > 0 } files) await LoadFileAsync(files[0]); };
         Shown += async (_, _) => { if (this._initialPath is not null) await LoadFileAsync(this._initialPath); };
-        KeyDown += async (_, e) =>
+        KeyDown += OnFormKeyDown;
+    }
+
+    /// <summary>Form-wide keys: Ctrl+O opens a file, Escape cancels running work, and Left/Right step the selected
+    /// frequency while the spectrum has focus.</summary>
+    private async void OnFormKeyDown(object? sender, KeyEventArgs e)
+    {
+        if (e.Control && e.KeyCode == Keys.O && !this._busy) { e.SuppressKeyPress = true; await OpenDialogAsync(); }
+        if (e.KeyCode == Keys.Escape) CancelUserOperations();
+        if (this._spectrum.Focused && this._result is { } result && e.KeyCode is Keys.Left or Keys.Right)
         {
-            if (e.Control && e.KeyCode == Keys.O && !this._busy) { e.SuppressKeyPress = true; await OpenDialogAsync(); }
-            if (e.KeyCode == Keys.Escape) CancelUserOperations();
-            if (this._spectrum.Focused && this._result is not null && e.KeyCode is Keys.Left or Keys.Right)
-            {
-                e.SuppressKeyPress = true;
-                var next = Math.Clamp(this._bin + (e.KeyCode == Keys.Right ? 1 : -1), 0, this._result.Frequencies.Count - 1);
-                SelectFrequency(this._result.Frequencies[next]);
-            }
-        };
+            e.SuppressKeyPress = true;
+            StepSelectedBin(result, e.KeyCode == Keys.Right ? 1 : -1);
+        }
+    }
+
+    /// <summary>Selects the adjacent FFT bin, staying within the spectrum.</summary>
+    private void StepSelectedBin(SpectrumResult result, int direction)
+    {
+        var next = Math.Clamp(this._bin + direction, 0, result.Frequencies.Count - 1);
+        SelectFrequency(result.Frequencies[next]);
+    }
+
+    /// <summary>Phase blocks follow the new size, and the time-domain window rebinds its block numbering.</summary>
+    private void OnBlockSizeChanged()
+    {
+        QueueSelection();
+        if (this._result is { } result)
+            _ = this._timeDomainWindow?.BindAsync(result.Data, result.Settings.ExcludePossiblyClipped, (int)this._block.Value);
     }
 
     /// <inheritdoc/>
@@ -276,22 +301,8 @@ public sealed class MainForm : Form
         row.AutoSizeMode = AutoSizeMode.GrowAndShrink;
         row.Font = this.Font;
         this._iqRangeMenu.Items.Add(new ToolStripControlHost(row) { Margin = Padding.Empty, Padding = Padding.Empty });
-        this._iqRangeMenu.Closing += (_, e) =>
-        {
-            // Native combo lists are separate windows; selecting a unit must not dismiss the editor.
-            if (e.CloseReason == ToolStripDropDownCloseReason.ItemClicked ||
-                e.CloseReason == ToolStripDropDownCloseReason.AppClicked && this._iqRangeUnit.DroppedDown)
-                e.Cancel = true;
-            if (!e.Cancel && e.CloseReason == ToolStripDropDownCloseReason.AppClicked &&
-                this._iqRangeButton.ClientRectangle.Contains(this._iqRangeButton.PointToClient(Cursor.Position)))
-                this._iqRangeButtonClosing = true;
-        };
-        this._iqRangeButton.Click += (_, _) =>
-        {
-            if (this._iqRangeButtonClosing) { this._iqRangeButtonClosing = false; return; }
-            if (this._iqRangeMenu.Visible) this._iqRangeMenu.Close();
-            else ShowIqRangeMenu();
-        };
+        this._iqRangeMenu.Closing += OnIqRangeMenuClosing;
+        this._iqRangeButton.Click += (_, _) => ToggleIqRangeMenu();
         this._iqRangeButton.KeyDown += (_, e) =>
         {
             if (e.KeyCode == Keys.Down) { e.SuppressKeyPress = true; ShowIqRangeMenu(); }
@@ -305,6 +316,27 @@ public sealed class MainForm : Form
             RenderSelection();
         };
         this._tips.SetToolTip(this._iqRangeButton, "Fix both complex-plane axes to ±R so different frequencies can be compared on the same scale. While not fixed, the dropdown shows the automatic range. Editing the value fixes the range.");
+    }
+
+    /// <summary>Keeps the editor open while its own controls are used, and remembers when a click on the range button
+    /// is what closes it, so that the same click does not reopen it.</summary>
+    private void OnIqRangeMenuClosing(object? sender, ToolStripDropDownClosingEventArgs e)
+    {
+        // Native combo lists are separate windows; selecting a unit must not dismiss the editor.
+        if (e.CloseReason == ToolStripDropDownCloseReason.ItemClicked ||
+            e.CloseReason == ToolStripDropDownCloseReason.AppClicked && this._iqRangeUnit.DroppedDown)
+            e.Cancel = true;
+        if (!e.Cancel && e.CloseReason == ToolStripDropDownCloseReason.AppClicked &&
+            this._iqRangeButton.ClientRectangle.Contains(this._iqRangeButton.PointToClient(Cursor.Position)))
+            this._iqRangeButtonClosing = true;
+    }
+
+    /// <summary>Opens or closes the editor, ignoring the click that already closed it.</summary>
+    private void ToggleIqRangeMenu()
+    {
+        if (this._iqRangeButtonClosing) { this._iqRangeButtonClosing = false; return; }
+        if (this._iqRangeMenu.Visible) this._iqRangeMenu.Close();
+        else ShowIqRangeMenu();
     }
 
     /// <summary>Opens the editor aligned with the right edge of its button.</summary>
@@ -453,16 +485,8 @@ public sealed class MainForm : Form
             var result = await Task.Run(() => SpectrumAnalyzer.Analyze(data, settings, progress, operation.Token), operation.Token);
             operation.Token.ThrowIfCancellationRequested();
             if (this.IsDisposed) return;
-            this._bin = path is null ? result.NearestBin(oldFrequency)
-                : result.UsedCount == 0 ? 1 : Enumerable.Range(1, result.Frequencies.Count - 1).MaxBy(b => result.RmsAmplitudes[b]);
-            this.Text = $"{Title} - {Path.GetFileName(data.Source)}";
-            this._file.Text = data.Source;
-            this._tips.SetToolTip(this._file, data.Source);
-            this._suppressEvents = true;
-            this._frequency.Maximum = (decimal)Math.Min(1e15, result.Frequencies[^1]);
-            this._frequency.Increment = Math.Max(0.0001m, (decimal)Math.Min(1e15, 1 / data.Duration));
-            this._block.Maximum = data.Count;
-            this._suppressEvents = false;
+            this._bin = InitialBin(result, isNewFile: path is not null, oldFrequency);
+            ShowSource(data, result);
             PublishResult(result, $"Analysis ready  |  {NavigationHint}");
             this._tips.SetToolTip(this._notes, string.Join("\n", SourceWarnings.Describe(data)) + "\n" + this._notes.Text);
         }
@@ -481,6 +505,26 @@ public sealed class MainForm : Form
             if (this._operation == operation) this._operation = null;
             if (!this.IsDisposed) { SetBusy(false); QueueSelection(); }
         }
+    }
+
+    /// <summary>Keeps the previous frequency on reanalysis; a new file starts at its strongest non-DC bin.</summary>
+    private static int InitialBin(SpectrumResult result, bool isNewFile, double oldFrequency)
+    {
+        if (!isNewFile) return result.NearestBin(oldFrequency);
+        return result.UsedCount == 0 ? 1 : Enumerable.Range(1, result.Frequencies.Count - 1).MaxBy(b => result.RmsAmplitudes[b]);
+    }
+
+    /// <summary>Shows the source path and sets the frequency and block-size limits for the new data.</summary>
+    private void ShowSource(WaveformSet data, SpectrumResult result)
+    {
+        this.Text = $"{Title} - {Path.GetFileName(data.Source)}";
+        this._file.Text = data.Source;
+        this._tips.SetToolTip(this._file, data.Source);
+        this._suppressEvents = true;
+        this._frequency.Maximum = (decimal)Math.Min(1e15, result.Frequencies[^1]);
+        this._frequency.Increment = Math.Max(0.0001m, (decimal)Math.Min(1e15, 1 / data.Duration));
+        this._block.Maximum = data.Count;
+        this._suppressEvents = false;
     }
 
     private void RestoreSettings()
