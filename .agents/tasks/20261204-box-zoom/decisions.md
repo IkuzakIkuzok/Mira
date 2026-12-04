@@ -1,0 +1,5 @@
+- [Codex] Used private gesture helpers and retained cancellation state until release to prevent accidental frequency selection.
+- [Codex] Used fill alpha 32 to keep plotted data visible.
+- [Codex] Added `PlotAreaZoomTests` through existing UI test entry points.
+- Claude: a canceled area zoom whose release happens outside the plot clears the await-release flag on the next move without the left button, so hover resumes.
+- Claude: TimeDomainBlockTests now expects a Shift+click on a Phase-evolution marker to start an area zoom (no inspection, no toggle), as 3.2 specifies.
