@@ -80,31 +80,40 @@ internal sealed class SelectionPlotData
         var source = this.Selection.Points;
         var eligibleCount = elapsed ? this.TimedCount : source.Count;
         var points = new PlotPoint[Math.Min(MaximumPoints, eligibleCount)];
-        if (eligibleCount == source.Count)
-        {
-            for (var i = 0; i < points.Length; i++) points[i] = PhasePlotPoint(source, DisplayIndex(i, eligibleCount), elapsed);
-        }
-        else if (points.Length > 0)
-        {
-            var eligibleIndex = 0;
-            var outputIndex = 0;
-            var nextIndex = 0;
-            for (var i = 0; i < source.Count; i++)
-            {
-                if ((i & 4095) == 0) cancellationToken.ThrowIfCancellationRequested();
-                if (!source[i].ElapsedSeconds.HasValue) continue;
-                if (eligibleIndex == nextIndex)
-                {
-                    points[outputIndex++] = PhasePlotPoint(source, i, elapsed: true);
-                    if (outputIndex == points.Length) break;
-                    nextIndex = DisplayIndex(outputIndex, eligibleCount);
-                }
-                eligibleIndex++;
-            }
-        }
+        if (eligibleCount == source.Count) SampleAllBlocks(source, points, elapsed);
+        else if (points.Length > 0) SampleTimedBlocks(source, points, eligibleCount, cancellationToken);
         if (elapsed) this._elapsedPhase = points;
         else this._acquisitionPhase = points;
         return points;
+    }
+
+    /// <summary>Fills <paramref name="points"/> with evenly spaced blocks when every block is eligible.</summary>
+    private static void SampleAllBlocks(IReadOnlyList<PhasePoint> source, PlotPoint[] points, bool elapsed)
+    {
+        for (var i = 0; i < points.Length; i++) points[i] = PhasePlotPoint(source, DisplayIndex(i, source.Count), elapsed);
+    }
+
+    /// <summary>Fills <paramref name="points"/> with evenly spaced blocks among those with an elapsed time, in one pass
+    /// that skips untimed blocks without building a filtered copy.</summary>
+    /// <param name="eligibleCount">Number of blocks with an elapsed time; <paramref name="points"/> is non-empty.</param>
+    private static void SampleTimedBlocks(IReadOnlyList<PhasePoint> source, PlotPoint[] points, int eligibleCount,
+        CancellationToken cancellationToken)
+    {
+        var eligibleIndex = 0;
+        var outputIndex = 0;
+        var nextIndex = 0;
+        for (var i = 0; i < source.Count; i++)
+        {
+            if ((i & 4095) == 0) cancellationToken.ThrowIfCancellationRequested();
+            if (!source[i].ElapsedSeconds.HasValue) continue;
+            if (eligibleIndex == nextIndex)
+            {
+                points[outputIndex++] = PhasePlotPoint(source, i, elapsed: true);
+                if (outputIndex == points.Length) return;
+                nextIndex = DisplayIndex(outputIndex, eligibleCount);
+            }
+            eligibleIndex++;
+        }
     }
 
     private static int DisplayIndex(int index, int count) => count <= MaximumPoints
