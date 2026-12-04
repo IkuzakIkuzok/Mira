@@ -33,6 +33,10 @@ internal static class PlotAreaZoomTests
         var iq = Field<PlotView>(form, "_iq");
         iq.ResetView();
         CheckRectangle(iq, 0.25, 0.25, 0.75, 0.50);
+        CheckRectangle(iq, 0.25, 0.75, 0.75, 0.50);
+        CheckRectangle(iq, 0.75, 0.25, 0.25, 0.50);
+        CheckRectangle(iq, 0.75, 0.75, 0.25, 0.50);
+        CheckRectangle(iq, 0.25, 0.25, 0.50, 0.75);
         CheckCanceled(spectrum);
         CheckExistingGestures(form);
     }
@@ -240,9 +244,11 @@ internal static class PlotAreaZoomTests
         var yMax = bounds[3] - (top - (double)area.Top) / area.Height * (bounds[3] - bounds[2]);
         if (!equal) return [xMin, xMax, yMin, yMax];
         var side = Math.Max(xMax - xMin, yMax - yMin);
-        var cx = (xMin + xMax) / 2;
-        var cy = (yMin + yMax) / 2;
-        return [cx - side / 2, cx + side / 2, cy - side / 2, cy + side / 2];
+        var anchorX = bounds[0] + (start.X - (double)area.Left) / area.Width * (bounds[1] - bounds[0]);
+        var anchorY = bounds[3] - (start.Y - (double)area.Top) / area.Height * (bounds[3] - bounds[2]);
+        var oppositeX = anchorX + Math.Sign(end.X - start.X) * side;
+        var oppositeY = anchorY - Math.Sign(end.Y - start.Y) * side;
+        return [Math.Min(anchorX, oppositeX), Math.Max(anchorX, oppositeX), Math.Min(anchorY, oppositeY), Math.Max(anchorY, oppositeY)];
     }
 
     private static void Near(double[] expected, double[] actual)

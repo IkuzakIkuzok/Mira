@@ -1037,9 +1037,10 @@ internal sealed class PlotView : Control
         if (this.EqualScale)
         {
             var side = Math.Max(xMax - xMin, yMax - yMin);
-            var x = xMin / 2 + xMax / 2;
-            var y = yMin / 2 + yMax / 2;
-            (xMin, xMax, yMin, yMax) = (x - side / 2, x + side / 2, y - side / 2, y + side / 2);
+            if (corner.X >= start.X) xMax = xMin + side;
+            else xMin = xMax - side;
+            if (corner.Y >= start.Y) yMin = yMax - side;
+            else yMax = yMin + side;
         }
         return (xMin, xMax, yMin, yMax);
     }
