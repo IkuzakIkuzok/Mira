@@ -130,42 +130,54 @@ internal static class AxisTicks
         if (!double.IsFinite(minimum) || !double.IsFinite(maximum) || !double.IsFinite(span) || span <= 0 ||
             !double.IsFinite(pixelSpan) || pixelSpan < MinimumMinorPixels * 2 || majorTicks.Count < 2) return [];
 
-        List<AxisTick> candidates;
-        if (logarithmic && Logarithmic(minimum, maximum, [1, 2, 5]).Count >= 2)
-        {
-            var pixelsPerDecade = pixelSpan / span;
-            // Keep familiar log subdivisions as space decreases; include unlabeled decades.
-            candidates = Logarithmic(minimum, maximum,
-                pixelsPerDecade * Math.Log10(10.0 / 9) >= MinimumMinorPixels ? [1, 2, 3, 4, 5, 6, 7, 8, 9] :
-                pixelsPerDecade * Math.Log10(2) >= MinimumMinorPixels ? [1, 2, 5] : [1]);
-        }
-        else
-        {
-            // Linear axes and tightly zoomed log axes subdivide round physical values.
-            var step = majorTicks[1].Value - majorTicks[0].Value;
-            if (!double.IsFinite(step) || step <= 0) return [];
-            var smallestInterval = double.PositiveInfinity;
-            for (var i = 1; i < majorTicks.Count; i++)
-                smallestInterval = Math.Min(smallestInterval, (majorTicks[i].Position - majorTicks[i - 1].Position) / span * pixelSpan);
-            var divisions = LinearMinorDivisions(step, smallestInterval);
-            if (divisions == 0) return [];
-
-            candidates = [];
-            // Include partial intervals at both viewport edges, anchored to the major ticks.
-            for (var i = -1; i < majorTicks.Count; i++)
-            {
-                var start = i < 0 ? majorTicks[0].Value - step : majorTicks[i].Value;
-                var end = i + 1 < majorTicks.Count ? majorTicks[i + 1].Value : start + step;
-                for (var part = 1; part < divisions; part++)
-                {
-                    var value = start + (end - start) * ((double)part / divisions);
-                    var position = logarithmic ? Math.Log10(value) : value;
-                    if (double.IsFinite(value) && double.IsFinite(position)) candidates.Add(new AxisTick(position, value));
-                }
-            }
-        }
-
+        var candidates = logarithmic && Logarithmic(minimum, maximum, [1, 2, 5]).Count >= 2
+            ? Logarithmic(minimum, maximum, LogMinorMantissas(pixelSpan / span))
+            : LinearMinorCandidates(majorTicks, logarithmic, span, pixelSpan);
         return FilterMinor(minimum, maximum, majorTicks, candidates, pixelSpan);
+    }
+
+    /// <summary>Keeps familiar log subdivisions as space decreases; the result always includes unlabeled decades.</summary>
+    private static double[] LogMinorMantissas(double pixelsPerDecade) =>
+        pixelsPerDecade * Math.Log10(10.0 / 9) >= MinimumMinorPixels ? [1, 2, 3, 4, 5, 6, 7, 8, 9] :
+        pixelsPerDecade * Math.Log10(2) >= MinimumMinorPixels ? [1, 2, 5] : [1];
+
+    /// <summary>Subdivides round physical values for linear axes and tightly zoomed log axes.</summary>
+    /// <returns>Unfiltered candidates, or an empty list when the step is invalid or no subdivision fits.</returns>
+    private static List<AxisTick> LinearMinorCandidates(IReadOnlyList<AxisTick> majorTicks, bool logarithmic,
+        double span, double pixelSpan)
+    {
+        var step = majorTicks[1].Value - majorTicks[0].Value;
+        if (!double.IsFinite(step) || step <= 0) return [];
+        var divisions = LinearMinorDivisions(step, SmallestIntervalPixels(majorTicks, span, pixelSpan));
+        if (divisions == 0) return [];
+
+        var candidates = new List<AxisTick>();
+        // Include partial intervals at both viewport edges, anchored to the major ticks.
+        for (var i = -1; i < majorTicks.Count; i++)
+        {
+            var start = i < 0 ? majorTicks[0].Value - step : majorTicks[i].Value;
+            var end = i + 1 < majorTicks.Count ? majorTicks[i + 1].Value : start + step;
+            AddSubdivisions(candidates, start, end, divisions, logarithmic);
+        }
+        return candidates;
+    }
+
+    private static double SmallestIntervalPixels(IReadOnlyList<AxisTick> majorTicks, double span, double pixelSpan)
+    {
+        var smallest = double.PositiveInfinity;
+        for (var i = 1; i < majorTicks.Count; i++)
+            smallest = Math.Min(smallest, (majorTicks[i].Position - majorTicks[i - 1].Position) / span * pixelSpan);
+        return smallest;
+    }
+
+    private static void AddSubdivisions(List<AxisTick> candidates, double start, double end, int divisions, bool logarithmic)
+    {
+        for (var part = 1; part < divisions; part++)
+        {
+            var value = start + (end - start) * ((double)part / divisions);
+            var position = logarithmic ? Math.Log10(value) : value;
+            if (double.IsFinite(value) && double.IsFinite(position)) candidates.Add(new AxisTick(position, value));
+        }
     }
 
     private static int LinearMinorDivisions(double step, double intervalPixels)
@@ -227,12 +239,24 @@ internal static class AxisTicks
         if (!double.IsFinite(rawStep) || rawStep <= 0) return [];
         var magnitude = Math.Max(double.Epsilon, Math.Pow(10, Math.Floor(Math.Log10(rawStep))));
         var fraction = rawStep / magnitude;
-        var factor = fraction < Math.Sqrt(2) ? 1 : fraction < Math.Sqrt(10) ? 2 : fraction < Math.Sqrt(50) ? 5 : 10;
+        var factor = RoundFactor(fraction);
         var ticks = Multiples(minimum, maximum, factor * magnitude, targetIntervals * 2 + 2);
         if (ticks.Count >= 2) return ticks;
-        var smallerFactor = factor == 10 ? 5 : factor == 5 ? 2 : factor == 2 ? 1 : 0.5;
-        return Multiples(minimum, maximum, smallerFactor * magnitude, targetIntervals * 4 + 2);
+        return Multiples(minimum, maximum, SmallerFactor(factor) * magnitude, targetIntervals * 4 + 2);
     }
+
+    /// <summary>Rounds a step mantissa in [1, 10) to 1, 2, 5 or 10 at the geometric midpoints.</summary>
+    private static int RoundFactor(double fraction) =>
+        fraction < Math.Sqrt(2) ? 1 : fraction < Math.Sqrt(10) ? 2 : fraction < Math.Sqrt(50) ? 5 : 10;
+
+    /// <summary>The next finer round factor, used when the first choice leaves fewer than two ticks.</summary>
+    private static double SmallerFactor(int factor) => factor switch
+    {
+        10 => 5,
+        5 => 2,
+        2 => 1,
+        _ => 0.5,
+    };
 
     private static List<double> Multiples(double minimum, double maximum, double step, int maximumCount)
     {
