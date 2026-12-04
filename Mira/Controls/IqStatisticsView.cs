@@ -25,18 +25,39 @@ internal sealed class IqStatisticsView : Control
     {
         if (ReferenceEquals(statistics, this._statistics)) return;
         this._statistics = statistics;
-        this._values[0] = statistics.SdRatio is { } ratio ? double.IsPositiveInfinity(ratio) ? "∞" : Number(ratio, ratio < 1000 ? "0.00" : "G3") + "×" : "—";
-        this._values[1] = statistics.PrincipalAxisDegrees is { } angle ? Number(Math.Round(angle, 1) >= 90 ? -90 : angle, "0.0") + "°" : "—";
+        this._values[0] = FormatSdRatio(statistics.SdRatio);
+        this._values[1] = FormatPrincipalAxis(statistics.PrincipalAxisDegrees);
         this._values[2] = statistics.Correlation is { } correlation ? Number(correlation, "0.00") : "—";
         this._values[3] = statistics.Blocks.ToString("N0", CultureInfo.CurrentCulture);
-        var detail = statistics.Blocks < 2 ? "Need 2 blocks" : !statistics.IsDefined ? "Covariance unavailable"
-            : statistics.MajorSd == 0 ? "No spread" : "";
-        if (statistics.Blocks is >= 2 and < IqCovariance.FewBlocksThreshold)
-            detail += (detail.Length > 0 ? "; " : "") + "Few blocks";
-        if (statistics.ExcludedBlocks > 0) detail += (detail.Length > 0 ? "; " : "") + $"{statistics.ExcludedBlocks:N0} non-finite omitted";
-        this._note = (detail.Length > 0 ? detail + "\n" : "") + "1σ axes; not a confidence region";
+        var details = Details(statistics);
+        this._note = (details.Count > 0 ? string.Join("; ", details) + "\n" : "") + "1σ axes; not a confidence region";
         this.AccessibleDescription = string.Join("; ", Labels.Zip(this._values, (label, value) => $"{label}: {value}")) + "; " + this._note;
         Invalidate();
+    }
+
+    /// <summary>Major-to-minor SD ratio: two decimals below 1000, three significant digits above, ∞ for a flat minor axis.</summary>
+    private static string FormatSdRatio(double? ratio) => ratio switch
+    {
+        null => "—",
+        double.PositiveInfinity => "∞",
+        { } value => Number(value, value < 1000 ? "0.00" : "G3") + "×",
+    };
+
+    /// <summary>Principal-axis angle: values that display as 90.0° are shown as the equivalent −90.0°.</summary>
+    private static string FormatPrincipalAxis(double? degrees) => degrees is { } angle
+        ? Number(Math.Round(angle, 1) >= 90 ? -90 : angle, "0.0") + "°"
+        : "—";
+
+    /// <summary>Reasons the statistics are limited, in display order.</summary>
+    private static List<string> Details(IqCovariance statistics)
+    {
+        var details = new List<string>();
+        if (statistics.Blocks < 2) details.Add("Need 2 blocks");
+        else if (!statistics.IsDefined) details.Add("Covariance unavailable");
+        else if (statistics.MajorSd == 0) details.Add("No spread");
+        if (statistics.Blocks is >= 2 and < IqCovariance.FewBlocksThreshold) details.Add("Few blocks");
+        if (statistics.ExcludedBlocks > 0) details.Add($"{statistics.ExcludedBlocks:N0} non-finite omitted");
+        return details;
     }
 
     private static string Number(double value, string format)
