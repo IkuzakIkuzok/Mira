@@ -341,8 +341,11 @@ public sealed class TimeDomainBlockTests
             Call(phase, "OnMouseLeave", EventArgs.Empty);
             Field<Label>(main, "_point").Text = "";
             Click(phase, fifth, modifier);
+            Release(phase, fifth);
             Assert.Equal("", text.Text);
-            Assert.StartsWith("Block 5:", Field<Label>(main, "_point").Text);
+            // Shift alone starts an area zoom, which neither inspects nor clicks the point.
+            if (modifier == Keys.Shift) Assert.Equal("", Field<Label>(main, "_point").Text);
+            else Assert.StartsWith("Block 5:", Field<Label>(main, "_point").Text);
         }
         Field<NumericUpDown>(main, "_block").Value = 25;
         await MainReady(main); await Ready(window);
@@ -577,6 +580,11 @@ public sealed class TimeDomainBlockTests
     {
         var screen = (PointF)typeof(PlotView).GetMethod("ToScreen", BindingFlags.Instance | BindingFlags.NonPublic)!.Invoke(plot, [point, Area(plot)])!;
         MouseWheelInput.Press(plot, new MouseEventArgs(button, 1, (int)Math.Round(screen.X), (int)Math.Round(screen.Y), 0), modifiers);
+    }
+    private static void Release(PlotView plot, PlotPoint point)
+    {
+        var screen = (PointF)typeof(PlotView).GetMethod("ToScreen", BindingFlags.Instance | BindingFlags.NonPublic)!.Invoke(plot, [point, Area(plot)])!;
+        Call(plot, "OnMouseUp", new MouseEventArgs(MouseButtons.Left, 1, (int)Math.Round(screen.X), (int)Math.Round(screen.Y), 0));
     }
     private static RectangleF Area(PlotView plot) => (RectangleF)typeof(PlotView).GetProperty("PlotArea", BindingFlags.Instance | BindingFlags.NonPublic)!.GetValue(plot)!;
     private static double[] Bounds(PlotView plot) => [.. BoundFields.Select(n => Field<double>(plot, n))];
