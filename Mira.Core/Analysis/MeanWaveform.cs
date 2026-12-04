@@ -79,7 +79,7 @@ public sealed class MeanWaveform
     }
 
     /// <summary>Adds one acquisition's baseline-corrected samples to the running sums.</summary>
-    private static void AddCorrected(double[] sums, ReadOnlySpan<double> samples, Preprocessing preprocessing, int acquisition,
+    private static void AddCorrected(Span<double> sums, ReadOnlySpan<double> samples, Preprocessing preprocessing, int acquisition,
         CancellationToken cancellationToken)
     {
         var baseline = Baseline.Fit(samples, preprocessing, acquisition, cancellationToken);
@@ -90,7 +90,7 @@ public sealed class MeanWaveform
         }
     }
 
-    private static void DivideInPlace(double[] values, int divisor, CancellationToken cancellationToken)
+    private static void DivideInPlace(Span<double> values, int divisor, CancellationToken cancellationToken)
     {
         for (var k = 0; k < values.Length; k++)
         {

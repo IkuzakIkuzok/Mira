@@ -91,7 +91,7 @@ public static class SpectrumAnalyzer
     }
 
     /// <summary>Combines one-sided amplitude normalization and the correction from sample zero to physical time zero.</summary>
-    private static Complex[] CreateCorrections(double[] frequency, int length, double timeOrigin, double windowSum,
+    private static Complex[] CreateCorrections(ReadOnlySpan<double> frequency, int length, double timeOrigin, double windowSum,
         CancellationToken cancellationToken)
     {
         var correction = new Complex[frequency.Length];
@@ -186,7 +186,7 @@ public static class SpectrumAnalyzer
     /// <param name="cancellationToken">Token checked during sample processing and around the FFT.</param>
     /// <returns>A new coefficient array in volts, separate from the worker's scratch storage.</returns>
     private static Complex[] TransformAcquisition(WaveformSet data, AnalysisSettings settings, int acquisition,
-        double[] window, Complex[] correction, Complex[] work, CancellationToken cancellationToken)
+        ReadOnlySpan<double> window, ReadOnlySpan<Complex> correction, Span<Complex> work, CancellationToken cancellationToken)
     {
         cancellationToken.ThrowIfCancellationRequested();
         var samples = data.Waveforms[acquisition].Samples.Span;
@@ -206,7 +206,7 @@ public static class SpectrumAnalyzer
 
     /// <summary>Validates samples, fits the requested baseline and fills the existing worker buffer with windowed values.</summary>
     private static void PrepareWindowedSamples(ReadOnlySpan<double> samples, Preprocessing preprocessing, int acquisition,
-        double[] window, Complex[] work, CancellationToken cancellationToken)
+        ReadOnlySpan<double> window, Span<Complex> work, CancellationToken cancellationToken)
     {
         var baseline = Baseline.Fit(samples, preprocessing, acquisition, cancellationToken);
         for (var k = 0; k < samples.Length; k++)

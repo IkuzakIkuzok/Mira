@@ -88,7 +88,7 @@ internal sealed class SelectionPlotData
     }
 
     /// <summary>Fills <paramref name="points"/> with evenly spaced blocks when every block is eligible.</summary>
-    private static void SampleAllBlocks(IReadOnlyList<PhasePoint> source, PlotPoint[] points, bool elapsed)
+    private static void SampleAllBlocks(IReadOnlyList<PhasePoint> source, Span<PlotPoint> points, bool elapsed)
     {
         for (var i = 0; i < points.Length; i++) points[i] = PhasePlotPoint(source, DisplayIndex(i, source.Count), elapsed);
     }
@@ -96,7 +96,7 @@ internal sealed class SelectionPlotData
     /// <summary>Fills <paramref name="points"/> with evenly spaced blocks among those with an elapsed time, in one pass
     /// that skips untimed blocks without building a filtered copy.</summary>
     /// <param name="eligibleCount">Number of blocks with an elapsed time; <paramref name="points"/> is non-empty.</param>
-    private static void SampleTimedBlocks(IReadOnlyList<PhasePoint> source, PlotPoint[] points, int eligibleCount,
+    private static void SampleTimedBlocks(IReadOnlyList<PhasePoint> source, Span<PlotPoint> points, int eligibleCount,
         CancellationToken cancellationToken)
     {
         var eligibleIndex = 0;
