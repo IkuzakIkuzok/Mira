@@ -51,6 +51,8 @@ Reply to the human in the language they use. Write everything committed to the r
   For each test, ask "would this test actually fail if the behavior broke?" Tests that merely mirror the implementation, or have weak assertions, are non-conforming (category 2).
 - Does the change stray into Non-goals (unrequested refactoring, "while I'm here" edits)?
 - Cleanliness: naming, separation of responsibilities, no needless abstraction or duplication. Does it match the style of the existing code?
+- Complexity: are changed methods easy to follow (one level of abstraction, shallow nesting)? The S3776 measurement in
+  `docs/DEVELOPMENT.md` can point to candidates; judge readability, do not optimize the number.
 - Are the decisions, held-off items, and concerns in Codex's final report sound?
 
 ## 4. Invoking Codex

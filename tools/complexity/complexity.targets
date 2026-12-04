@@ -1,0 +1,8 @@
+<Project>
+  <!-- Opt-in cognitive-complexity measurement (Sonar S3776); see docs/DEVELOPMENT.md. Not imported by normal builds. -->
+  <ItemGroup>
+    <PackageReference Include="SonarAnalyzer.CSharp" Version="10.35.0.4138" PrivateAssets="all" />
+    <EditorConfigFiles Include="$(MSBuildThisFileDirectory)complexity.globalconfig" />
+    <AdditionalFiles Include="$(MSBuildThisFileDirectory)SonarLint.xml" />
+  </ItemGroup>
+</Project>

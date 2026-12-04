@@ -162,6 +162,20 @@ dotnet format Mira.slnx
 dotnet format Mira.slnx --verify-no-changes --severity info
 ```
 
+To find methods worth simplifying, measure cognitive complexity (Sonar S3776)
+with the opt-in tooling in [tools/complexity](../tools/complexity/). It builds
+into a separate artifacts folder and does not change the projects or the normal
+build:
+
+```powershell
+dotnet build Mira.slnx -c Release --no-incremental --artifacts-path "$env:TEMP\mira-complexity" `
+  -p:CustomAfterMicrosoftCommonTargets="$PWD\tools\complexity\complexity.targets" |
+  Select-String S3776
+```
+
+Use the result to find methods worth simplifying; a value above the threshold is
+a prompt for review, not a failure.
+
 Ordinary Run All and `dotnet test` runs exclude the benchmarks (see below).
 
 Each project copies `samples/sample_data.bin` to its output directory, and tests

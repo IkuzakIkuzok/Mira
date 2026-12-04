@@ -1,0 +1,4 @@
+is_global = true
+
+# Report methods whose cognitive complexity exceeds the threshold in SonarLint.xml.
+dotnet_diagnostic.S3776.severity = warning
