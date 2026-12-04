@@ -208,30 +208,11 @@ public static class SpectrumAnalyzer
     private static void PrepareWindowedSamples(ReadOnlySpan<double> samples, Preprocessing preprocessing, int acquisition,
         double[] window, Complex[] work, CancellationToken cancellationToken)
     {
-        var length = samples.Length;
-        var mean = 0.0;
-        for (var k = 0; k < length; k++)
+        var baseline = Baseline.Fit(samples, preprocessing, acquisition, cancellationToken);
+        for (var k = 0; k < samples.Length; k++)
         {
             if ((k & 4095) == 0) cancellationToken.ThrowIfCancellationRequested();
-            if (!double.IsFinite(samples[k])) throw new InvalidDataException($"Acquisition {acquisition + 1} contains a non-finite sample.");
-            mean += (samples[k] - mean) / (k + 1);
-        }
-        var slope = 0.0;
-        var center = (length - 1) / 2.0;
-        if (preprocessing == Preprocessing.LinearDetrend)
-        {
-            var denominator = length * ((double)length * length - 1) / 12;
-            for (var k = 0; k < length; k++)
-            {
-                if ((k & 4095) == 0) cancellationToken.ThrowIfCancellationRequested();
-                slope += (k - center) * (samples[k] - mean) / denominator;
-            }
-        }
-        for (var k = 0; k < length; k++)
-        {
-            if ((k & 4095) == 0) cancellationToken.ThrowIfCancellationRequested();
-            var value = preprocessing == Preprocessing.None ? samples[k] : samples[k] - mean - slope * (k - center);
-            work[k] = new Complex(window[k] * value, 0);
+            work[k] = new Complex(window[k] * baseline.Correct(samples[k], k), 0);
         }
     }
 }

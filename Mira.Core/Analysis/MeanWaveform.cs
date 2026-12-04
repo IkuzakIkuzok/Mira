@@ -55,51 +55,47 @@ public sealed class MeanWaveform
         if (!Enum.IsDefined(preprocessing)) throw new ArgumentException("Unsupported preprocessing.", nameof(preprocessing));
         cancellationToken.ThrowIfCancellationRequested();
         var end = firstAcquisition + acquisitionCount;
-        var used = 0;
-        for (var n = firstAcquisition; n < end; n++)
-        {
-            cancellationToken.ThrowIfCancellationRequested();
-            if (data.IsIncluded(n, excludePossiblyClipped)) used++;
-        }
+        var used = CountUsed(data, excludePossiblyClipped, firstAcquisition, end, cancellationToken);
         var voltages = new double[used == 0 ? 0 : data.SampleCount];
         for (var n = firstAcquisition; n < end; n++)
         {
             cancellationToken.ThrowIfCancellationRequested();
-            if (!data.IsIncluded(n, excludePossiblyClipped)) continue;
-            var samples = data.Waveforms[n].Samples.Span;
-            var length = samples.Length;
-            // Keep the baseline arithmetic identical to SpectrumAnalyzer.PrepareWindowedSamples.
-            var mean = 0.0;
-            for (var k = 0; k < length; k++)
-            {
-                if ((k & 4095) == 0) cancellationToken.ThrowIfCancellationRequested();
-                if (!double.IsFinite(samples[k])) throw new InvalidDataException($"Acquisition {n + 1} contains a non-finite sample.");
-                mean += (samples[k] - mean) / (k + 1);
-            }
-            var slope = 0.0;
-            var center = (length - 1) / 2.0;
-            if (preprocessing == Preprocessing.LinearDetrend)
-            {
-                var denominator = length * ((double)length * length - 1) / 12;
-                for (var k = 0; k < length; k++)
-                {
-                    if ((k & 4095) == 0) cancellationToken.ThrowIfCancellationRequested();
-                    slope += (k - center) * (samples[k] - mean) / denominator;
-                }
-            }
-            for (var k = 0; k < length; k++)
-            {
-                if ((k & 4095) == 0) cancellationToken.ThrowIfCancellationRequested();
-                var value = preprocessing == Preprocessing.None ? samples[k] : samples[k] - mean - slope * (k - center);
-                voltages[k] += value;
-            }
+            if (data.IsIncluded(n, excludePossiblyClipped)) AddCorrected(voltages, data.Waveforms[n].Samples.Span, preprocessing, n, cancellationToken);
         }
-        for (var k = 0; k < voltages.Length; k++)
-        {
-            if ((k & 4095) == 0) cancellationToken.ThrowIfCancellationRequested();
-            voltages[k] /= used;
-        }
+        DivideInPlace(voltages, used, cancellationToken);
         cancellationToken.ThrowIfCancellationRequested();
         return new MeanWaveform(data, preprocessing, excludePossiblyClipped, voltages, firstAcquisition, acquisitionCount, used);
+    }
+
+    private static int CountUsed(WaveformSet data, bool excludePossiblyClipped, int first, int end, CancellationToken cancellationToken)
+    {
+        var used = 0;
+        for (var n = first; n < end; n++)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            if (data.IsIncluded(n, excludePossiblyClipped)) used++;
+        }
+        return used;
+    }
+
+    /// <summary>Adds one acquisition's baseline-corrected samples to the running sums.</summary>
+    private static void AddCorrected(double[] sums, ReadOnlySpan<double> samples, Preprocessing preprocessing, int acquisition,
+        CancellationToken cancellationToken)
+    {
+        var baseline = Baseline.Fit(samples, preprocessing, acquisition, cancellationToken);
+        for (var k = 0; k < samples.Length; k++)
+        {
+            if ((k & 4095) == 0) cancellationToken.ThrowIfCancellationRequested();
+            sums[k] += baseline.Correct(samples[k], k);
+        }
+    }
+
+    private static void DivideInPlace(double[] values, int divisor, CancellationToken cancellationToken)
+    {
+        for (var k = 0; k < values.Length; k++)
+        {
+            if ((k & 4095) == 0) cancellationToken.ThrowIfCancellationRequested();
+            values[k] /= divisor;
+        }
     }
 }
