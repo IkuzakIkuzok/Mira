@@ -123,12 +123,15 @@ internal sealed class LongTermAnalysisForm : Form
     /// <summary>Whether means are shown relative to the overall mean; the selector's second item is "Relative to overall mean".</summary>
     private bool ShowRelative => this._mode.SelectedIndex == 1;
 
+    // Fixed wording plus bounded count and mean-voltage widths, with margin for wider numbers.
+    private const int PlotSummaryTextCapacity = 384;
+
     private void RenderPlot()
     {
         if (this._plotData is not { } prepared) return;
         var analysis = prepared.Analysis;
         var relative = this.ShowRelative;
-        var text = new StringBuilder();
+        var text = new StringBuilder(PlotSummaryTextCapacity);
         text.Append($"Total {analysis.Data.Count:N0} / {ClippingSummary.Format(analysis.Data)} / Used {analysis.UsedCount:N0}    Exclusion {(analysis.ExcludePossiblyClipped ? "ON" : "OFF")}\n");
         text.Append("Overall mean = ");
         if (analysis.OverallMean is { } mean) text.Append($"{SiUnits.Quantity(mean, "V", 9)}");
@@ -151,12 +154,15 @@ internal sealed class LongTermAnalysisForm : Form
         ResetDetails();
     }
 
+    // Fixed wording plus bounded acquisition, timestamp, time, and voltage widths, with margin for wider numbers.
+    private const int PointDetailsTextCapacity = 192;
+
     private void InspectPoint(object? tag)
     {
         if (tag is not MeanVoltagePoint point || this._plotData is not { Analysis: var analysis }) return;
         var waveform = analysis.Data.Waveforms[point.AcquisitionIndex];
         var relative = analysis.OverallMean is { } mean ? point.MeanVoltage - mean : double.NaN;
-        var text = new StringBuilder();
+        var text = new StringBuilder(PointDetailsTextCapacity);
         text.Append($"Acquisition {point.AcquisitionIndex + 1:N0}");
         text.Append($"    Recorded {waveform.RecordedAt:yyyy-MM-dd HH:mm:ss.fff}");
         text.Append($"    Elapsed {SiUnits.Quantity(point.ElapsedSeconds, "s", 9)}\n");

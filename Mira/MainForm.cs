@@ -705,6 +705,9 @@ public sealed class MainForm : Form
         QueueSelection();
     }
 
+    // Fixed wording plus bounded frequency, period, and bin widths, with margin for wider numbers.
+    private const int QueueSelectionTextCapacity = 128;
+
     /// <summary>Moves the cursor immediately and schedules a throttled refresh of the selected frequency's details.</summary>
     private void QueueSelection()
     {
@@ -716,7 +719,7 @@ public sealed class MainForm : Form
         this._suppressEvents = true;
         this._frequency.Value = Math.Clamp((decimal)Math.Min(1e15, frequency), this._frequency.Minimum, this._frequency.Maximum);
         this._suppressEvents = false;
-        var text = new StringBuilder();
+        var text = new StringBuilder(QueueSelectionTextCapacity);
         AppendFrequency(text, frequency);
         text.Append($"  [bin {this._bin}] — ");
         var pendingPopulation = this._populationOperation is not null;
@@ -771,6 +774,9 @@ public sealed class MainForm : Form
         }
     }
 
+    // Fixed wording for both summaries plus bounded quantity and count widths, with margin for wider numbers.
+    private const int SelectionSummaryTextCapacity = 320;
+
     private void RenderSelection()
     {
         if (this._selectionPlotData is not { } plotData) return;
@@ -789,7 +795,7 @@ public sealed class MainForm : Form
             CanConnect = selection.TotalBlocks > selection.Points.Count ? SelectionPlotData.CanConnect : null
         }]);
         UpdateAutomaticIqRange();
-        var text = new StringBuilder();
+        var text = new StringBuilder(SelectionSummaryTextCapacity);
         AppendFrequency(text, selection.Frequency);
         text.Append($"  [bin {selection.Bin}]");
         if (!selection.IsDefined)
@@ -889,9 +895,12 @@ public sealed class MainForm : Form
 
     private static string TimeText(DateTime? time) => time?.ToString("yyyy-MM-dd HH:mm:ss.fff", CultureInfo.CurrentCulture) ?? "None";
 
+    // Fixed wording plus bounded acquisition, quantity, phase, and timestamp widths, with margin for wider numbers.
+    private const int PointDescriptionTextCapacity = 256;
+
     private string Describe(PhasePoint p)
     {
-        var text = new StringBuilder();
+        var text = new StringBuilder(PointDescriptionTextCapacity);
         if (this.Selection?.BlockSize > 1) text.Append($"Block {p.BlockIndex + 1:N0}: ");
         text.Append($"Acquisitions {p.FirstAcquisition:N0}–{p.LastAcquisition:N0}");
         if (p.UsedAcquisitions < p.AcquisitionCount) text.Append($" (Used {p.UsedAcquisitions:N0})");
