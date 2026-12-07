@@ -1,0 +1,1 @@
+- [Codex] Capacity constants are named after the text they size (for example `SelectionSummaryTextCapacity`) and placed right above the method that uses them, with a one-line comment on the basis.
