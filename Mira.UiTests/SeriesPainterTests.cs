@@ -1,4 +1,5 @@
 using Mira.Controls;
+using System.Reflection;
 
 namespace Mira.UiTests;
 
@@ -20,13 +21,27 @@ public sealed class SeriesPainterTests
         for (var render = 0; render < 2; render++)
         {
             using var bitmap = new Bitmap(plot.Width, plot.Height);
-            plot.DrawToBitmap(bitmap, plot.ClientRectangle);
+            using (var graphics = Graphics.FromImage(bitmap))
+            {
+                // OnPaint is called directly so that a failure while drawing reaches the test as an exception;
+                // through DrawToBitmap it would be raised inside the window procedure instead.
+                Paint(plot, graphics);
+                // The Graphics belongs to the caller and must still be usable after every painter is disposed.
+                graphics.FillRectangle(Brushes.Green, 0, 0, 1, 1);
+            }
 
             Assert.False(plot.IsDisposed);
             Assert.True(ContainsColor(bitmap, Color.Red), $"Render {render + 1} must draw the first series.");
             Assert.True(ContainsColor(bitmap, Color.Blue), $"Render {render + 1} must draw the second series.");
         }
     });
+
+    private static void Paint(PlotView plot, Graphics graphics)
+    {
+        using var args = new PaintEventArgs(graphics, plot.ClientRectangle);
+        typeof(PlotView).GetMethod("OnPaint", BindingFlags.Instance | BindingFlags.NonPublic)!
+            .Invoke(plot, BindingFlags.DoNotWrapExceptions, null, [args], null);
+    }
 
     private static bool ContainsColor(Bitmap bitmap, Color color)
     {

@@ -85,7 +85,7 @@ internal sealed partial class PlotView : Control
 | ID | Condition / input | Expected result | Requirement | Verification |
 |----|-------------------|-----------------|-------------|--------------|
 | A1 | Review of `SeriesPainter` and the generated `SeriesPainter` dispose source (`EmitCompilerGeneratedFiles` locally, not committed) | No hand-written `Dispose`; the generated code disposes `_pen`, `_markerBrush`, `_weakPen` only | R1, R2 | Review (Claude) |
-| A2 | A `PlotView` with two series that both have lines and markers (one including a weak point), rendered twice in a row with `DrawToBitmap` | No exception; `IsDisposed` stays false; both bitmaps contain pixels of each series' color (so the second series was drawn with the same `Graphics` after the first painter was disposed) | R2, R3 | Automated (UI) |
+| A2 | A `PlotView` with two series that both have lines and markers (one including a weak point), rendered twice in a row by calling `OnPaint` (via reflection) with a `Graphics` from a bitmap, so a drawing failure reaches the test as an exception | No exception; `IsDisposed` stays false; both bitmaps contain pixels of each series' color (so the second series was drawn with the same `Graphics` after the first painter was disposed); the `Graphics` is still usable afterwards | R2, R3 | Automated (UI) |
 | A3 | Existing UI and Core tests (markers, weak points, area zoom, trajectories) | Pass unchanged | R3 | Automated |
 
 ## 8. Validation
