@@ -682,8 +682,8 @@ internal sealed class PlotView : Control
                 DrawIsolatedPoint(this._graphics, this._area, this._isolatedPoint, this._markerBrush);
                 this._isolatedPoint = this._series.Lines && !this._series.Markers ? screen : null;
             }
-            if (this._series.Markers && this._area.Contains(screen))
-                this._view.DrawMarker(this._graphics, screen, point, this._series, this._style, this._markerBrush!, this._weakPen!);
+            if (this._weakPen is { } weakPen && this._markerBrush is { } brush && this._area.Contains(screen))
+                this._view.DrawMarker(this._graphics, screen, point, this._series, this._style, brush, weakPen);
             this._previous = point.Weak ? null : screen;
             this._previousOrder = point.Order;
             this._previousTag = point.Tag;
@@ -1025,9 +1025,8 @@ internal sealed class PlotView : Control
         Invalidate();
     }
 
-    private (double XMin, double XMax, double YMin, double YMax) AreaZoomBounds()
+    private (double XMin, double XMax, double YMin, double YMax) AreaZoomBounds(PointF start)
     {
-        var start = this._areaZoomStart!.Value;
         var corner = this._areaZoomCorner;
         var area = this.PlotArea;
         var xMin = this._xMin + (Math.Min(start.X, corner.X) - (double)area.Left) / area.Width * (this._xMax - this._xMin);
@@ -1050,7 +1049,7 @@ internal sealed class PlotView : Control
         if (this._areaZoomStart is { } start)
         {
             UpdateAreaZoom(location);
-            var (xMin, xMax, yMin, yMax) = AreaZoomBounds();
+            var (xMin, xMax, yMin, yMax) = AreaZoomBounds(start);
             if (Math.Abs(this._areaZoomCorner.X - start.X) >= 5 && Math.Abs(this._areaZoomCorner.Y - start.Y) >= 5 &&
                 IsValidXRange(xMin, xMax) && double.IsFinite(yMin + yMax) && xMax - xMin >= 1e-18 && yMax - yMin >= 1e-18)
             {
@@ -1075,8 +1074,8 @@ internal sealed class PlotView : Control
 
     private void DrawAreaZoom(Graphics g, RectangleF area)
     {
-        if (!this._areaZoomStart.HasValue) return;
-        var (xMin, xMax, yMin, yMax) = AreaZoomBounds();
+        if (this._areaZoomStart is not { } start) return;
+        var (xMin, xMax, yMin, yMax) = AreaZoomBounds(start);
         var rectangle = RectangleF.FromLTRB(AxisToScreenX(xMin, area), AxisToScreenY(yMax, area),
             AxisToScreenX(xMax, area), AxisToScreenY(yMin, area));
         var state = g.Save();

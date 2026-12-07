@@ -128,10 +128,13 @@ internal sealed class SelectionPlotData
     }
 
     /// <summary>Maps an original block to phase; elapsed mode requires an available elapsed time.</summary>
+    /// <exception cref="InvalidOperationException">Elapsed mode is requested for a block without an elapsed time.</exception>
     internal static PlotPoint PhasePlotPoint(IReadOnlyList<PhasePoint> points, int index, bool elapsed)
     {
         var point = points[index];
-        return new PlotPoint(elapsed ? point.ElapsedSeconds!.Value : point.AcquisitionCenter,
+        return new PlotPoint(elapsed ? point.ElapsedSeconds
+            ?? throw new InvalidOperationException($"Block {point.BlockIndex + 1} has no elapsed time; elapsed mode requires one.")
+            : point.AcquisitionCenter,
             point.PhaseDegrees ?? 0, point, !point.IsReliable, Order(points, index));
     }
 

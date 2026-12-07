@@ -5,6 +5,25 @@ using System.Reflection;
 
 namespace Mira.UiTests;
 
+public sealed class PhasePlotPointTests
+{
+    [Fact]
+    public void MissingElapsedTimeThrowsOnlyInElapsedMode()
+    {
+        var block = new PhasePoint(10, 12, Complex.One, 30, true, null, null)
+        {
+            BlockIndex = 3,
+            TotalBlocks = 5
+        };
+        PhasePoint[] points = [block];
+
+        var error = Assert.Throws<InvalidOperationException>(() => SelectionPlotData.PhasePlotPoint(points, 0, elapsed: true));
+        Assert.Equal("Block 4 has no elapsed time; elapsed mode requires one.", error.Message);
+        Assert.Equal(new PlotPoint(block.AcquisitionCenter, 30, block, false, 0.75),
+            SelectionPlotData.PhasePlotPoint(points, 0, elapsed: false));
+    }
+}
+
 internal static class SelectionPlotDataTests
 {
     public static void Run()

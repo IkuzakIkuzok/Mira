@@ -68,6 +68,14 @@ public sealed class WaveformSetTests
         Assert.Equal(Start.AddSeconds(9), data.LastRecordedAt);
     }
 
+    [Fact]
+    public void RecordedRangeIsNullWhenAllTimesAreMissing()
+    {
+        var data = Timed(null, null);
+        Assert.Null(data.FirstRecordedAt);
+        Assert.Null(data.LastRecordedAt);
+    }
+
     private static WaveformSet Timed(params double?[] seconds) => new("timed",
         seconds.Select(s => new Waveform(new double[2], s is { } value ? Start.AddSeconds(value) : null)), 1, 0);
 }

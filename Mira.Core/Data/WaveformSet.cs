@@ -135,9 +135,8 @@ public sealed class WaveformSet
             CountClippingFlags(this.Waveforms);
         this.SampleInterval = sampleInterval;
         this.TimeOrigin = timeOrigin;
-        var times = this.Waveforms.Where(w => w.RecordedAt.HasValue).Select(w => w.RecordedAt!.Value).ToArray();
-        this.FirstRecordedAt = times.Length == 0 ? null : times.Min();
-        this.LastRecordedAt = times.Length == 0 ? null : times.Max();
+        this.FirstRecordedAt = this.Waveforms.Min(w => w.RecordedAt);
+        this.LastRecordedAt = this.Waveforms.Max(w => w.RecordedAt);
         var origin = this.Waveforms[0].RecordedAt;
         this.ElapsedSeconds = Array.AsReadOnly(this.Waveforms.Select(w => RelativeSeconds(w.RecordedAt, origin)).ToArray());
         this.HasNonmonotonicTimes = HasDecrease(this.ElapsedSeconds);
