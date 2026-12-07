@@ -1,4 +1,5 @@
-﻿using System.ComponentModel;
+﻿using Dirge;
+using System.ComponentModel;
 using System.Drawing.Drawing2D;
 
 namespace Mira.Controls;
@@ -43,7 +44,7 @@ internal sealed record PlotSeries(string Name, Color Color, IReadOnlyList<PlotPo
 /// log10 coordinates on logarithmic axes. Configure properties before setting data and invalidate after
 /// changing visual properties that do not call <see cref="SetData"/>.</remarks>
 [DesignerCategory("Code")]
-internal sealed class PlotView : Control
+internal sealed partial class PlotView : Control
 {
     private enum SeriesStyle { Normal, Muted, Focused }
 
@@ -637,9 +638,12 @@ internal sealed class PlotView : Control
     }
 
     /// <summary>Draws one series' segments, isolated points and markers in a single pass, reusing native resources.</summary>
-    private sealed class SeriesPainter : IDisposable
+    [AutoDispose]
+    private sealed partial class SeriesPainter : IDisposable
     {
+        [DoNotDispose]
         private readonly PlotView _view;
+        [DoNotDispose]
         private readonly Graphics _graphics;
         private readonly RectangleF _area;
         private readonly PlotSeries _series;
@@ -691,13 +695,6 @@ internal sealed class PlotView : Control
 
         /// <summary>Draws a pending single point once the series ends.</summary>
         internal void Finish() => DrawIsolatedPoint(this._graphics, this._area, this._isolatedPoint, this._markerBrush);
-
-        public void Dispose()
-        {
-            this._weakPen?.Dispose();
-            this._markerBrush?.Dispose();
-            this._pen.Dispose();
-        }
 
         /// <summary>Whether a drawable point continues the line from the previous drawable point.</summary>
         private bool Joins(PlotPoint point) =>
