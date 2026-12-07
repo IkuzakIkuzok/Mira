@@ -1,3 +1,4 @@
+using System.Diagnostics.CodeAnalysis;
 using System.Globalization;
 using System.Text.RegularExpressions;
 
@@ -15,7 +16,7 @@ internal static partial class BlockList
     /// <param name="error">Null on success; otherwise the message for the first failing token, checked left to right.</param>
     /// <returns>Whether the whole text is valid.</returns>
     /// <remarks>The count limit is checked while adding, so huge ranges stop early.</remarks>
-    internal static bool TryParse(string text, int totalBlocks, int maxCount, out int[] blocks, out string? error)
+    internal static bool TryParse(string text, int totalBlocks, int maxCount, out int[] blocks, [NotNullWhen(false)] out string? error)
     {
         blocks = [];
         var selected = new SortedSet<int>();
