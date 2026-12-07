@@ -3,6 +3,7 @@ using Mira.Core.Analysis;
 using Mira.Core.Data;
 using Mira.Formatting;
 using System.ComponentModel;
+using System.Text;
 
 namespace Mira;
 
@@ -127,11 +128,15 @@ internal sealed class LongTermAnalysisForm : Form
         if (this._plotData is not { } prepared) return;
         var analysis = prepared.Analysis;
         var relative = this.ShowRelative;
-        var reference = analysis.OverallMean is { } mean ? SiUnits.Format(mean, "V", 9) : "—";
-        this._counts.Text = $"Total {analysis.Data.Count:N0} / {ClippingSummary.Format(analysis.Data)} / Used {analysis.UsedCount:N0}    Exclusion {(analysis.ExcludePossiblyClipped ? "ON" : "OFF")}\n" +
-            $"Overall mean = {reference} (all finite used waveform means, including records without a timestamp).\n" +
-            $"Plottable {analysis.Points.Count:N0} / Displayed {prepared.Absolute.Count:N0}. Omitted: {analysis.MissingTimeCount:N0} without comparable time, {analysis.InvalidMeanCount:N0} invalid mean." +
-            (analysis.HasNonmonotonicTimes ? " Times decrease; acquisition-order lines." : "");
+        var text = new StringBuilder();
+        text.Append($"Total {analysis.Data.Count:N0} / {ClippingSummary.Format(analysis.Data)} / Used {analysis.UsedCount:N0}    Exclusion {(analysis.ExcludePossiblyClipped ? "ON" : "OFF")}\n");
+        text.Append("Overall mean = ");
+        if (analysis.OverallMean is { } mean) text.Append($"{SiUnits.Quantity(mean, "V", 9)}");
+        else text.Append('—');
+        text.Append(" (all finite used waveform means, including records without a timestamp).\n");
+        text.Append($"Plottable {analysis.Points.Count:N0} / Displayed {prepared.Absolute.Count:N0}. Omitted: {analysis.MissingTimeCount:N0} without comparable time, {analysis.InvalidMeanCount:N0} invalid mean.");
+        if (analysis.HasNonmonotonicTimes) text.Append(" Times decrease; acquisition-order lines.");
+        this._counts.Text = text.ToString();
         this._plot.YLabel = relative ? "Deviation from overall mean" : "Mean voltage";
         this._plot.EmptyText = analysis.UsedCount == 0 ? "No acquisitions used. Change exclusion in the main window."
             : analysis.OverallMean is null ? "No finite waveform means are available."
@@ -151,12 +156,19 @@ internal sealed class LongTermAnalysisForm : Form
         if (tag is not MeanVoltagePoint point || this._plotData is not { Analysis: var analysis }) return;
         var waveform = analysis.Data.Waveforms[point.AcquisitionIndex];
         var relative = analysis.OverallMean is { } mean ? point.MeanVoltage - mean : double.NaN;
-        this._details.Text = $"Acquisition {point.AcquisitionIndex + 1:N0}    Recorded {waveform.RecordedAt:yyyy-MM-dd HH:mm:ss.fff}    Elapsed {SiUnits.Format(point.ElapsedSeconds, "s", 9)}\n" +
-            $"Mean voltage = {SiUnits.Format(point.MeanVoltage, "V", 9)}    Relative = {(double.IsFinite(relative) ? SiUnits.Format(relative, "V", 9) : "—")}    Possibly clipped: {ClippingText(waveform.ClippingFlags)}";
+        var text = new StringBuilder();
+        text.Append($"Acquisition {point.AcquisitionIndex + 1:N0}");
+        text.Append($"    Recorded {waveform.RecordedAt:yyyy-MM-dd HH:mm:ss.fff}");
+        text.Append($"    Elapsed {SiUnits.Quantity(point.ElapsedSeconds, "s", 9)}\n");
+        text.Append($"Mean voltage = {SiUnits.Quantity(point.MeanVoltage, "V", 9)}");
+        text.Append("    Relative = ");
+        if (double.IsFinite(relative)) text.Append($"{SiUnits.Quantity(relative, "V", 9)}");
+        else text.Append('—');
+        text.Append("    Possibly clipped: ");
+        if (waveform.ClippingFlags == ClippingFlags.None) text.Append("No");
+        else text.Append($"Yes ({ClippingSummary.CategoryName(waveform.ClippingFlags)})");
+        this._details.Text = text.ToString();
     }
-
-    private static string ClippingText(ClippingFlags flags) =>
-        flags == ClippingFlags.None ? "No" : $"Yes ({ClippingSummary.CategoryName(flags)})";
 
     private void ResetDetails() => this._details.Text = "Hover a point to inspect its original acquisition number, recording time, mean voltage and clipping flag.";
 

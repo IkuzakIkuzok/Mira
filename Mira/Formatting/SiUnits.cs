@@ -17,6 +17,9 @@ internal static class SiUnits
         NegativeInfinitySymbol = "\u2212Infinity"
     });
 
+    /// <summary>Wraps a base-unit value for allocation-free formatting into interpolation buffers.</summary>
+    internal static SiQuantity Quantity(double value, string unit, int significantDigits = 6) => new(value, unit, significantDigits);
+
     private const int BaseIndex = 10;
     private static readonly SiScale[] Scales =
     [

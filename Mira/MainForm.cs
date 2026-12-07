@@ -139,7 +139,7 @@ public sealed class MainForm : Form
         this._tips.SetToolTip(this._unwrap, "Differences near 180° are ambiguous. Unwrapping restarts after a low-amplitude or empty block.");
         this._tips.SetToolTip(this._trajectory, $"Connect I/Q points in acquisition order (Ctrl+T). Hover an I/Q point to emphasize it and up to {this._settings.HoverNeighbors} preceding and following points (blocks when averaging). Move away to restore the full view.");
         this._tips.SetToolTip(this._notes, "All acquisitions use the same frequency, time origin, window, and preprocessing. Off-bin components are affected by leakage.\nMatching frequencies alone do not guarantee phase synchronization between files.");
-        this._tips.SetToolTip(this._logAmplitude, $"The log plot omits amplitudes below max({SiUnits.Format(PlotView.LogFloorMinimum, "V")}, largest visible amplitude × {PlotView.LogFloorRatio.ToString("0e0", CultureInfo.InvariantCulture)}). Numeric readouts and analysis values are unchanged.");
+        this._tips.SetToolTip(this._logAmplitude, $"The log plot omits amplitudes below max({SiUnits.Quantity(PlotView.LogFloorMinimum, "V")}, largest visible amplitude × {PlotView.LogFloorRatio.ToString("0e0", CultureInfo.InvariantCulture)}). Numeric readouts and analysis values are unchanged.");
         this._tips.SetToolTip(this._logFrequency, "Use a logarithmic frequency axis. The 0 Hz bin and its cursor are omitted from the plot; analysis and export values are unchanged.");
         this._tips.SetToolTip(this._phaseAxis, "Elapsed time is measured in seconds from the first acquisition's recording time. Blocks use the mean elapsed time of all their acquisitions. Blocks with missing or incompatible recording times are omitted from this view.");
         this._tips.SetToolTip(this._export, "Export selected-frequency details (Ctrl+S) or both frequency spectra (Ctrl+Shift+S), then select where to save the CSV file. The spectra CSV includes both RMS and coherent amplitudes, including DC, regardless of plot visibility or axis scales.");
@@ -591,8 +591,8 @@ public sealed class MainForm : Form
         if (this._result is not { } result) return;
         var data = result.Data;
         var randomRms = result.UsedCount > 0 ? $"{1.0 / Math.Sqrt(result.UsedCount):P2}" : "—";
-        this._metadata.Text = $"Acquisitions: Total {data.Count:N0} / {ClippingSummary.Format(data)} / Used {result.UsedCount:N0} (1/√N: {randomRms})    Samples {data.SampleCount:N0}    Δt = {SiUnits.Format(data.SampleInterval, "s")}    NΔt = {SiUnits.Format(data.Duration, "s")}    Δf = {SiUnits.Format(1 / data.Duration, "Hz")}\n" +
-            $"Time axis [{SiUnits.Format(data.TimeOrigin, "s")}, {SiUnits.Format(data.LastSampleTime, "s")}]    Recorded {TimeText(data.FirstRecordedAt)} to {TimeText(data.LastRecordedAt)}";
+        this._metadata.Text = $"Acquisitions: Total {data.Count:N0} / {ClippingSummary.Format(data)} / Used {result.UsedCount:N0} (1/√N: {randomRms})    Samples {data.SampleCount:N0}    Δt = {SiUnits.Quantity(data.SampleInterval, "s")}    NΔt = {SiUnits.Quantity(data.Duration, "s")}    Δf = {SiUnits.Quantity(1 / data.Duration, "Hz")}\n" +
+            $"Time axis [{SiUnits.Quantity(data.TimeOrigin, "s")}, {SiUnits.Quantity(data.LastSampleTime, "s")}]    Recorded {TimeText(data.FirstRecordedAt)} to {TimeText(data.LastRecordedAt)}";
         this._tips.SetToolTip(this._metadata, this._metadata.Text + "\n1/√N assumes independent random phases; it is not a noise floor or a precision guarantee.");
     }
 
@@ -716,11 +716,15 @@ public sealed class MainForm : Form
         this._suppressEvents = true;
         this._frequency.Value = Math.Clamp((decimal)Math.Min(1e15, frequency), this._frequency.Minimum, this._frequency.Maximum);
         this._suppressEvents = false;
-        this._summary.Text = $"{FrequencyText(frequency)}  [bin {this._bin}] — Updating phase and complex coefficients…";
-        if (this._populationOperation is not null)
-            this._summary.Text = $"{FrequencyText(frequency)}  [bin {this._bin}] — Updating included acquisitions…";
+        var text = new StringBuilder();
+        AppendFrequency(text, frequency);
+        text.Append($"  [bin {this._bin}] — ");
+        var pendingPopulation = this._populationOperation is not null;
+        if (pendingPopulation) text.Append("Updating included acquisitions…");
+        else text.Append("Updating phase and complex coefficients…");
+        this._summary.Text = text.ToString();
         // Throttle instead of waiting for the mouse to stop; the cursor itself moves immediately.
-        else if (!this._selectionTimer.Enabled) this._selectionTimer.Start();
+        if (!pendingPopulation && !this._selectionTimer.Enabled) this._selectionTimer.Start();
         UpdateCommandStates();
     }
 
@@ -785,17 +789,29 @@ public sealed class MainForm : Form
             CanConnect = selection.TotalBlocks > selection.Points.Count ? SelectionPlotData.CanConnect : null
         }]);
         UpdateAutomaticIqRange();
+        var text = new StringBuilder();
+        AppendFrequency(text, selection.Frequency);
+        text.Append($"  [bin {selection.Bin}]");
         if (!selection.IsDefined)
         {
-            this._summary.Text = $"{FrequencyText(selection.Frequency)}  [bin {selection.Bin}]     RMS = —     Coherent = —     Residual = —     Mean phase = —\nNo acquisitions used; {selection.TotalBlocks:N0} empty blocks.";
+            text.Append($"     RMS = —     Coherent = —     Residual = —     Mean phase = —\nNo acquisitions used; {selection.TotalBlocks:N0} empty blocks.");
+            this._summary.Text = text.ToString();
             this._point.Text = "No included acquisitions to inspect.";
             return;
         }
-        var residual = selection.Residual.HasValue ? $"{selection.Residual:P2}" : "undefined";
-        var meanPhase = selection.Mean.Magnitude > selection.ReliabilityThreshold ? $"{selection.Mean.Phase * 180 / Math.PI:F2}°" : "undefined (low amplitude)";
-        this._summary.Text = $"{FrequencyText(selection.Frequency)}  [bin {selection.Bin}]     RMS = {SiUnits.Format(selection.RmsAmplitude, "V")}     Coherent = {SiUnits.Format(selection.Mean.Magnitude, "V")}     Residual = {residual}     Mean phase = {meanPhase}\n" +
-            $"Block size {selection.BlockSize:N0}  /  {selection.Points.Count:N0} blocks   Low amplitude: {plotData.WeakCount:N0} (≤ {SiUnits.Format(selection.ReliabilityThreshold, "V", 3)})   Displayed {plotData.IqPoints.Count:N0} / analyzed {selection.Points.Count:N0} points";
-        if (selection.TotalBlocks > selection.Points.Count) this._summary.Text += $"   Empty blocks: {selection.TotalBlocks - selection.Points.Count:N0}";
+        text.Append($"     RMS = {SiUnits.Quantity(selection.RmsAmplitude, "V")}");
+        text.Append($"     Coherent = {SiUnits.Quantity(selection.Mean.Magnitude, "V")}");
+        text.Append("     Residual = ");
+        if (selection.Residual.HasValue) text.Append($"{selection.Residual:P2}");
+        else text.Append("undefined");
+        text.Append("     Mean phase = ");
+        if (selection.Mean.Magnitude > selection.ReliabilityThreshold) text.Append($"{selection.Mean.Phase * 180 / Math.PI:F2}°");
+        else text.Append("undefined (low amplitude)");
+        text.Append($"\nBlock size {selection.BlockSize:N0}  /  {selection.Points.Count:N0} blocks");
+        text.Append($"   Low amplitude: {plotData.WeakCount:N0} (≤ {SiUnits.Quantity(selection.ReliabilityThreshold, "V", 3)})");
+        text.Append($"   Displayed {plotData.IqPoints.Count:N0} / analyzed {selection.Points.Count:N0} points");
+        if (selection.TotalBlocks > selection.Points.Count) text.Append($"   Empty blocks: {selection.TotalBlocks - selection.Points.Count:N0}");
+        this._summary.Text = text.ToString();
         this._point.Text = "Hover over a point to inspect its acquisition range, amplitude, phase, and recording time.";
     }
 
@@ -862,15 +878,40 @@ public sealed class MainForm : Form
         if (tag is PhasePoint point) this._point.Text = Describe(point);
     }
 
-    private static string FrequencyText(double frequency)
+    private static void AppendFrequency(StringBuilder text, double frequency)
     {
+        text.Append($"f = {SiUnits.Quantity(frequency, "Hz", 9)} (");
         // DC has no fundamental period; do not divide by zero or format infinity as a duration.
-        var period = frequency == 0 ? "DC; T = N/A" : $"T = {SiUnits.Format(1.0 / frequency, "s", 9)}";
-        return $"f = {SiUnits.Format(frequency, "Hz", 9)} ({period})";
+        if (frequency == 0) text.Append("DC; T = N/A");
+        else text.Append($"T = {SiUnits.Quantity(1.0 / frequency, "s", 9)}");
+        text.Append(')');
     }
 
     private static string TimeText(DateTime? time) => time?.ToString("yyyy-MM-dd HH:mm:ss.fff", CultureInfo.CurrentCulture) ?? "None";
-    private string Describe(PhasePoint p) => (this.Selection?.BlockSize > 1 ? $"Block {p.BlockIndex + 1:N0}: " : "") + $"Acquisitions {p.FirstAcquisition:N0}–{p.LastAcquisition:N0}{(p.UsedAcquisitions < p.AcquisitionCount ? $" (Used {p.UsedAcquisitions:N0})" : "")}   |C| = {SiUnits.Format(p.Amplitude, "V", 7)}   Phase = {(p.PhaseDegrees.HasValue ? $"{p.PhaseDegrees:F3}°" : "undefined (low amplitude)")}   I = {SiUnits.Format(p.Coefficient.Real, "V")}   Q = {SiUnits.Format(p.Coefficient.Imaginary, "V")}\nElapsed = {(p.ElapsedSeconds.HasValue ? SiUnits.Format(p.ElapsedSeconds.Value, "s", 9) : "unavailable")}   Recorded {TimeText(p.FirstRecordedAt)} to {TimeText(p.LastRecordedAt)}";
+
+    private string Describe(PhasePoint p)
+    {
+        var text = new StringBuilder();
+        if (this.Selection?.BlockSize > 1) text.Append($"Block {p.BlockIndex + 1:N0}: ");
+        text.Append($"Acquisitions {p.FirstAcquisition:N0}–{p.LastAcquisition:N0}");
+        if (p.UsedAcquisitions < p.AcquisitionCount) text.Append($" (Used {p.UsedAcquisitions:N0})");
+        text.Append($"   |C| = {SiUnits.Quantity(p.Amplitude, "V", 7)}");
+        text.Append("   Phase = ");
+        if (p.PhaseDegrees.HasValue) text.Append($"{p.PhaseDegrees:F3}°");
+        else text.Append("undefined (low amplitude)");
+        text.Append($"   I = {SiUnits.Quantity(p.Coefficient.Real, "V")}");
+        text.Append($"   Q = {SiUnits.Quantity(p.Coefficient.Imaginary, "V")}");
+        text.Append("\nElapsed = ");
+        if (p.ElapsedSeconds.HasValue) text.Append($"{SiUnits.Quantity(p.ElapsedSeconds.Value, "s", 9)}");
+        else text.Append("unavailable");
+        text.Append("   Recorded ");
+        if (p.FirstRecordedAt.HasValue) text.Append($"{p.FirstRecordedAt:yyyy-MM-dd HH:mm:ss.fff}");
+        else text.Append("None");
+        text.Append(" to ");
+        if (p.LastRecordedAt.HasValue) text.Append($"{p.LastRecordedAt:yyyy-MM-dd HH:mm:ss.fff}");
+        else text.Append("None");
+        return text.ToString();
+    }
 
     private void ShowExportMenu()
     {
