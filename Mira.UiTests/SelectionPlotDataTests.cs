@@ -5,6 +5,8 @@ using System.Reflection;
 
 namespace Mira.UiTests;
 
+/// <summary>Phase-axis mapping of a single block, including the elapsed-time precondition.</summary>
+[Trait("Category", "UI")]
 public sealed class PhasePlotPointTests
 {
     [Fact]
