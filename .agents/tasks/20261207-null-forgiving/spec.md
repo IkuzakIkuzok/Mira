@@ -15,7 +15,8 @@ an unstated promise from elsewhere. Behavior is unchanged.
 
 ## 2. Requirements
 
-- R1: The product projects (`Mira`, `Mira.Core`) contain no null-forgiving operator except the two kept in 3 (item 5).
+- R1: The product projects (`Mira`, `Mira.Core`) contain no null-forgiving operator except the three `SelectedItem!` casts kept in 3 (item 5): two in
+  `MainForm.CurrentSettings` and one in `TimeDomainAnalysisForm.BindAsync`.
 - R2: Observable behavior is unchanged for every valid input (plots, view bounds, recording-time summaries).
 - R3: Where a precondition cannot be expressed in the type system, violating it throws an exception with a clear
   message at the method that owns the precondition.
@@ -73,7 +74,7 @@ as a parameter.
 
 | ID | Condition / input | Expected result | Requirement | Verification |
 |----|-------------------|-----------------|-------------|--------------|
-| A1 | Search `Mira` and `Mira.Core` sources for the null-forgiving operator | Only the two `SelectedItem!` casts remain | R1 | Review |
+| A1 | Search `Mira` and `Mira.Core` sources for the null-forgiving operator | Only the three `SelectedItem!` casts remain | R1 | Review |
 | A2 | Existing Core and UI tests | Pass unchanged | R2 | Automated |
 | A3 | `WaveformSet` where no acquisition has a recording time | `FirstRecordedAt` and `LastRecordedAt` are null | R2 | Automated (Core, `WaveformSetTests`) |
 | A4 | `WaveformSet` with times 5 s, missing, 2 s, 9 s (existing test) | 2 s and 9 s | R2 | Automated (existing) |
