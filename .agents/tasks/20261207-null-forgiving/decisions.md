@@ -1,0 +1,4 @@
+- [Codex] Pattern-matched resources in `SeriesPainter.Add` are named `weakPen` and `brush`.
+- [Codex] `PhasePlotPoint` keeps a single expression with `?? throw` inside the conditional.
+- [Codex] The `PhasePlotPoint` test is a separate xUnit class next to the existing selection tests, because it opens no window.
+- [Claude] Tagged that class `Category=UI`, like `BlockListTests`: every test class carries a category, and the UI test project's pure tests use `UI`.
