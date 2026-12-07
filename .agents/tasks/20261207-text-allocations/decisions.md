@@ -1,0 +1,3 @@
+- [Codex] `SiQuantity` is a primary-constructor struct; `TryFormat` detects the allocated fallback of `SiUnits.Format` by a returned length longer than the destination.
+- [Codex] Local builders use the default capacity; `LongTermAnalysisForm.ClippingText` is inlined into `InspectPoint`.
+- [Codex] Tests are in `SiQuantityTests.cs` (A1, A2) and `SelectionSummaryTests.cs` (A3).
